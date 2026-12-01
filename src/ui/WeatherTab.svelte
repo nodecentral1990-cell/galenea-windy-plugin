@@ -14,7 +14,7 @@
     <div class="g-row wavechart">
         <span class="wx-lbl">Waves</span>
         <button class="pp-btn pp-btn--ghost small" on:click={() => showWaveLayer('hs')} title="Windy's wave layer (significant wave height) in your colours">SWH</button>
-        <button class="pp-btn pp-btn--ghost small" on:click={() => showWaveLayer('sea')} title="Windy's wind-wave layer in your colours">Sea</button>
+        <button class="pp-btn pp-btn--ghost small" on:click={() => showWaveLayer('sea')} title="Wind sea: Windy's wind-wave layer in your colours">Wind sea</button>
         <button class="pp-btn pp-btn--ghost small" on:click={() => showWaveLayer('swell1')} title="Windy's swell 1 layer in your colours">Swell 1</button>
         <button class="pp-btn pp-btn--ghost small" on:click={() => showWaveLayer('swell2')} title="Windy's swell 2 layer in your colours">Swell 2</button>
         <button class="pp-btn pp-btn--ghost small" on:click={loadLinesForView} title="Forecast points over the map you see, for lines of wave types Windy is not showing">Lines for this view</button>
@@ -47,7 +47,7 @@
         <Hint title="Where the weather comes from">
             <p>The plugin always uses <b>ECMWF</b> (wind, rain, pressure) and <b>ECMWF-WAM</b> (waves, swell) from Windy, whichever model you pick in Windy's model menu (what these are: Help → Guide).</p>
             <p>Past times show the forecast as it was made then: <b>E</b> = an earlier Windy run kept in this browser. They are forecasts, not observations.</p>
-            <p><b>OM</b> = Open-Meteo, a free service, used only where Windy has nothing: past times not kept here, and days beyond your Windy plan (free Windy: about 5 days in 3-hour steps). Switch: the gear beside this (Weather reading).</p>
+            <p><b>OM</b> = other model (a free backup forecast, ECMWF / GFS model data), used only where Windy has nothing: past times not kept here, and days beyond your Windy plan (free Windy: about 5 days in 3-hour steps). Switch: the gear beside this (Weather reading).</p>
             <p>Forecasts can be wrong and get less reliable further ahead; values between forecast steps are interpolated.</p>
         </Hint>
         <Gear host="wx-forecast" chips={[{ id: 'weather' }]} />
@@ -93,14 +93,14 @@
             <div>
                 Weather data: <b>{WX_BY}{info.air}</b> · waves {info.waves} · fetched {info.fetched}.
                 {#if planTxt}<div>{planTxt}</div>{/if}
-                {#each moreSrc ? info.other : info.other.slice(0, 2) as o}<div><span class="wx-src" class:wx-src--om={o.includes('Open-Meteo')}>{o.includes('Open-Meteo') ? 'OM' : 'E'}</span> {o}</div>{/each}
+                {#each moreSrc ? info.other : info.other.slice(0, 2) as o}<div><span class="wx-src" class:wx-src--om={isOther(o)}>{isOther(o) ? 'OM' : 'E'}</span> {o}</div>{/each}
                 {#if info.other.length > 2}<button class="pp-btn pp-btn--ghost small" on:click={() => (moreSrc = !moreSrc)}>{moreSrc ? 'Show fewer' : `${info.other.length - 2} more sources (earlier runs kept in this browser)…`}</button>{/if}
-                {#if $wxAuto.extras}<div><span class="wx-src wx-src--om">OM</span> Sea, currents: Open-Meteo marine (Météo-France) · visibility: Open-Meteo{$wxAuto.readMap ? " · Windy's own map read after the forecast replaces them" : ''}</div>{/if}
+                {#if $wxAuto.extras}<div><span class="wx-src wx-src--om">OM</span> Wind sea, currents: Météo-France marine model · visibility: ECMWF / GFS model data{$wxAuto.readMap ? " · Windy's own map read after the forecast replaces them" : ''}</div>{/if}
             </div>
         </div>
     {/if}
     <div class="pp-note wx-echo">
-        The plugin always uses ECMWF + ECMWF-WAM · sea, currents, visibility downloaded: <b>{$wxAuto.extras ? 'on' : 'off'}</b> · Windy's map read after the forecast: <b>{$autoLayers ? 'on' : 'off'}</b> · free fill (Open-Meteo): <b>{$freeForecast ? 'on' : 'off'}</b>
+        The plugin always uses ECMWF + ECMWF-WAM · sea, currents, visibility downloaded: <b>{$wxAuto.extras ? 'on' : 'off'}</b> · Windy's map read after the forecast: <b>{$autoLayers ? 'on' : 'off'}</b> · free backup forecast: <b>{$freeForecast ? 'on' : 'off'}</b>
         <Gear host="wx-forecast" line chips={[{ id: 'weather' }]} />
     </div>
     {#if !rows.length && !$weatherBusy}
@@ -114,7 +114,7 @@
             <span class="g-card__title">Weather table</span>
             <Hint title="Reading the table" width={360}>
                 <p>Click a row to move Windy's time slider and the map to that time. Relative directions: 0° = from ahead.</p>
-                <p><b>SOG = SiCW − weather loss + current</b> along the track{currentsOn($route) ? '' : ' (currents are switched off: the gear beside this, Weather loss and currents)'}. Currents come with the forecast (Open-Meteo marine model); Windy's currents map takes over where it was read. {hasCurrents ? "" : "Current \"—\" = none in the forecast there."}</p>
+                <p><b>SOG = SiCW − weather loss + current</b> along the track{currentsOn($route) ? '' : ' (currents are switched off: the gear beside this, Weather loss and currents)'}. Currents come with the forecast (Météo-France marine model); Windy's currents map takes over where it was read. {hasCurrents ? "" : "Current \"—\" = none in the forecast there."}</p>
                 <p>Amber / red cells: your limits (the gear beside this). Chips: IMO MSC.1/Circ.1228 checks, advisory only: <span class="chip parametric">PR</span> parametric, <span class="chip synchronous">SR</span> synchronous, <span class="chip highWaves">HW</span> high waves, <span class="chip surf">BR</span> broaching. No warning does not mean safe.</p>
                 <p>Faded rows are in the past. Roll period: {rollTxt}.</p>
             </Hint>
@@ -150,6 +150,8 @@
 {/if}
 
 <script lang="ts">
+    /** a backup-forecast part (marked OM, other model), not an earlier Windy run (E) */
+    const isOther = (o: string) => /Open-Meteo|backup/i.test(o);
     import { currentsOn } from '../lib/model';
     import store from '@windy/store';
     import { onDestroy } from 'svelte';
@@ -209,7 +211,7 @@
     }
 
     function exportTable(kind: 'xlsx' | 'csv') {
-        const head = ['UTC', 'WP', 'Lat', 'Lon', 'Course', 'SiCW kn', 'Weather loss kn', 'SOG kn', 'Stopped', 'Drift kn', 'Drift towards', 'Wind kn', 'Wind dir', 'Gust kn', 'Bf', 'SWH m', 'SWH period s', 'SWH from', 'SWH encounter s', 'Wave power kW/m', 'Sea m', 'Sea period s', 'Sea from', 'Sea encounter s', 'Sea source', 'Swell 1 m', 'Swell 1 period s', 'Swell 1 from', 'Swell 1 encounter s', 'Swell 2 m', 'Swell 2 period s', 'Swell 2 from', 'Swell 2 encounter s', 'Current kn', 'Current set', 'Wind 100m kn', 'Wind 100m dir', 'Air temp C', 'Sea temp C', 'Spray icing', 'Visibility nm', 'Rain mm', 'Fog', 'Pressure hPa', 'Limit warnings', 'IMO Circ.1228 warnings', 'Weather source'];
+        const head = ['UTC', 'WP', 'Lat', 'Lon', 'Course', 'SiCW kn', 'Weather loss kn', 'SOG kn', 'Stopped', 'Drift kn', 'Drift towards', 'Wind kn', 'Wind dir', 'Gust kn', 'Bf', 'SWH m', 'SWH period s', 'SWH from', 'SWH encounter s', 'Wave power kW/m', 'Wind sea m', 'Wind sea period s', 'Wind sea from', 'Wind sea encounter s', 'Wind sea source', 'Swell 1 m', 'Swell 1 period s', 'Swell 1 from', 'Swell 1 encounter s', 'Swell 2 m', 'Swell 2 period s', 'Swell 2 from', 'Swell 2 encounter s', 'Current kn', 'Current set', 'Wind 100m kn', 'Wind 100m dir', 'Air temp C', 'Sea temp C', 'Spray icing', 'Visibility nm', 'Rain mm', 'Fog', 'Pressure hPa', 'Limit warnings', 'IMO Circ.1228 warnings', 'Weather source'];
         const n = (v: number | null | undefined, d = 1) => (v == null ? '' : Number(v.toFixed(d)));
         /** Encounter period at the planned course and speed (0 kn when stopped); 'never' when the waves never pass */
         const te = (r: WxRow, period: number | null | undefined, from: number | null | undefined) => {

@@ -86,6 +86,8 @@
         {/if}
     {:else if tab === 'drift'}
         <DriftTab />
+    {:else if tab === 'sar'}
+        <SarTab />
     {/if}
     {#if help}
         <div class="g-drawer" role="dialog" aria-label="Help">
@@ -129,46 +131,8 @@
 {#if $work}
     <WorkOverlay job={$work} />
 {/if}
-{#if graphsShown && $mapLayer}
-    <GraphPanel />
-{/if}
-{#if $setWin && !$phone}
-    <SettingsWin />
-{/if}
-{#if $cursorBar.on && $mapLayer && !$phone}
-    <CursorBar />
-{/if}
-<!-- phones: Windy shows the plugin full screen, so the ship window would cover it; Motion shows the same diagram -->
-{#if $showShipBox && $mapLayer && !$phone}
-    <ShipBox
-        routeName={$route.name}
-        mapTs={$timelineTs}
-        pos={now}
-        wx={nowWx}
-        current={nowCurrent}
-        sog={nowSog}
-        style={$shipStyle}
-        imo={!!nowGlyph?.imo}
-        hasForecast={wxOk}
-        voyageNote={voyageNote}
-        colors={$flagColors}
-        runInfo={wxOk ? forecastInfo($wxSeries) : null}
-        polar={nowWx ? { lbp: $vessel.lbp, rollPeriod: rollPeriodFor($vessel).value, settings: $thresholds.resonance, speed: nowStw ?? 0 } : null}
-        motion={nowWx && now ? motionAt(nowWx, now.course, nowStw ?? 0, $vessel) : null}
-        onClose={() => showShipBox.set(false)}
-        onNow={goToNow}
-        onSettings={anchor =>
-            openSetWin(
-                [
-                    { id: 'map', part: 'ships', label: 'Ship symbols & colours' },
-                    { id: 'polar', label: 'Polar diagram' },
-                    { id: 'map', part: 'windows', label: 'Windows' },
-                ],
-                anchor,
-            )}
-    />
-{/if}
-
+<!-- the graph window, ship window, weather bar and the floating settings window live in the map part (MapWindows.svelte, started
+     by MapKeeper) so they stay on screen when the panel is closed (owner, 2026-11-30) -->
 <script lang="ts">
     import bcast from '@windy/broadcast';
     import store from '@windy/store';
@@ -184,28 +148,9 @@
     import { installTheme } from './ui/theme';
     import { hideReopenTab, showReopenTab } from './windy/reopenTab';
     import { startMapKeeper, stopMapKeeper } from './windy/mapKeeper';
-    import { mapLayer, shipGlyphFn, shipNow } from './windy/mapKeeperState';
-    import {
-        plan,
-        route,
-        shipStyle,
-        showShipBox,
-        showIsobars,
-        flagColors,
-        wxSweepValid,
-        work,
-        thresholds,
-        timelineTs,
-        vessel,
-        planKey,
-        wxPlanKey,
-        wxSeries,
-        reopenTab,
-    } from './state';
-    import { forecastInfo, nearestSweep, rollPeriodFor, weatherAt, withWindySea } from './lib/weather';
-    import ShipBox from './ui/ShipBox.svelte';
+    import { mapLayer } from './windy/mapKeeperState';
+    import { route, showIsobars, work, reopenTab } from './state';
     import WorkOverlay from './ui/WorkOverlay.svelte';
-    import { positionAt } from './lib/model';
     import { fmtTime } from './lib/format';
     import RouteTab from './ui/RouteTab.svelte';
     import SettingsTab, { openSettingsSection } from './ui/SettingsTab.svelte';
@@ -214,11 +159,11 @@
     import SpeedTab from './ui/SpeedTab.svelte';
     import CompareTab from './ui/CompareTab.svelte';
     import DriftTab from './ui/DriftTab.svelte';
+    import SarTab from './ui/SarTab.svelte';
     import InfoTab from './ui/InfoTab.svelte';
     import UsageTab from './ui/UsageTab.svelte';
     import UpdateBanner from './ui/UpdateBanner.svelte';
     import OptimiseTab from './ui/OptimiseTab.svelte';
-    import { motionAt } from './lib/motionEstimate';
     import { otherCopy } from './logHooks';
     import { checkForUpdates, installedPending, reloadWindy, updateBusy, updateFromHeader, updateStatus, updates } from './windy/updates';
     import { compareVersions } from './lib/releaseNotes';
@@ -230,16 +175,12 @@
         onUndoKey(e);
         if (!before && e.defaultPrevented) logEvent('route', `${e.key.toLowerCase() === 'y' || e.shiftKey ? 'Redo' : 'Undo'} (keys)`);
     };
-    import CursorBar from './ui/CursorBar.svelte';
-    import { cursorBar } from './state';
     import { logEvent } from './lib/activityLog';
-    import GraphPanel from './ui/GraphPanel.svelte';
     import PortWeather from './ui/PortWeather.svelte';
     import VoyageStrip from './ui/VoyageStrip.svelte';
     import Gear from './ui/base/Gear.svelte';
     import SettingsFold from './ui/settings/SettingsFold.svelte';
-    import SettingsWin from './ui/settings/SettingsWin.svelte';
-    import { closeFold, closeSetWin, openSetWin, setWin } from './ui/settings/foldState';
+    import { closeFold, closeSetWin } from './ui/settings/foldState';
     import { screenNow, setNavHandler, takePendingNav, type NavTarget } from './ui/nav';
     import { IS_APP } from './lib/appMode';
     import TidePanel from './ui/TidePanel.svelte';
@@ -259,6 +200,7 @@
         { id: 'snapshot', label: 'Motion', icon: 'motion', title: 'Polar diagram: IMO warnings, roll and pitch at the map time' },
         { id: 'optimise', label: 'Optimise', icon: 'bolt', title: 'Safe speed and course plan, route optimisation, compare routes' },
         { id: 'drift', label: 'Drift', icon: 'drift', title: 'Where the ship drifts while stopped: tracks, land warnings, drift polar' },
+        { id: 'sar', label: 'SAR', icon: 'lifebuoy', title: 'Search and rescue: IAMSAR search patterns (expanding square, sector, track line, parallel track for 1 to 8 ships, creeping line, ship + aircraft, radar)' },
         { id: 'settings', label: 'Settings', icon: 'gear', title: 'All settings' },
     ];
     const ROUTE_SEGS = [
@@ -444,7 +386,8 @@
     let uninstallTheme: (() => void) | null = null;
     onDestroy(() => uninstallTheme?.());
     // phones: Windy closes the panel when it is pulled all the way down; leave a tab to open it again (owner, 2026-11-25)
-    onDestroy(() => showReopenTab(get(phone) && !IS_APP));
+    // phones (owner, 2026-11-25) and computers (owner, 2026-11-30): leave a Passagewise button on the map to open it again
+    onDestroy(() => !IS_APP && showReopenTab(get(phone)));
     let stopSafeTop: (() => void) | null = null;
     onDestroy(() => stopSafeTop?.());
     onDestroy(() => {
@@ -462,9 +405,11 @@
             /* gone */
         }
         for (const k of ['keydown', 'keyup', 'keypress']) window.removeEventListener(k, keyGuard as EventListener, true);
-        // the map part: kept on a phone while the Galenea tab is shown (owner, 2026-11-26), stopped everywhere else
+        // the map part and the floating windows: kept while the Passagewise button is shown (phones 2026-11-26, computers
+        // 2026-11-30), stopped when the button is switched off and in the app
         try {
-            if (!(get(phone) && get(reopenTab) && !IS_APP)) stopMapKeeper();
+            if (!(get(reopenTab) && !IS_APP)) stopMapKeeper();
+            else if (get(phone)) phoneGraphOpen.set(false); // the full-screen graph window must not stay over the map
         } catch {
             /* gone */
         }
@@ -474,39 +419,6 @@
     let clock = Date.now();
     const clockTimer = setInterval(() => (clock = Date.now()), 60_000);
     onDestroy(() => clearInterval(clockTimer));
-    // the ship at the map time and its weather symbol come from the map part (MapKeeper.svelte)
-    $: now = $shipNow;
-    $: glyph = $shipGlyphFn;
-
-    // Ship info window and "keep the ship centred"
-    $: wxOk = $wxSeries.length > 0 && $wxPlanKey === $planKey;
-    $: nowWxRaw = now && wxOk ? weatherAt($wxSeries, now, $timelineTs) : null;
-    $: nowWx = nowWxRaw ? withWindySea(nowWxRaw, $wxSweepValid, $timelineTs) : null;
-    $: nowCur = now ? nearestSweep($wxSweepValid, $timelineTs, 'currentKn') : null;
-    $: nowCurrent = nowCur && nowCur.currentKn != null && nowCur.currentSet != null ? { kn: nowCur.currentKn, set: nowCur.currentSet } : null;
-    $: nowGlyph = now ? glyph(now) : null;
-    $: nowSog = now ? trackSog($plan, $timelineTs) : null;
-    $: nowStw = now && !now.stopped ? ($plan.legs[Math.max(0, now.legIdx)]?.stw ?? null) : 0;
-    $: voyageNote =
-        $plan.etd == null
-            ? 'Set the ETD (Route tab) to see the ship here.'
-            : $plan.eta != null && ($timelineTs < $plan.etd || $timelineTs > $plan.eta)
-              ? `Map time is outside the voyage (${fmtTime($plan.etd)} – ${fmtTime($plan.eta)} UTC). Click a waypoint or ship to jump to it.`
-              : 'No route yet.';
-
-    function trackSog(p: typeof $plan, t: number): number | null {
-        const tr = p.track;
-        if (!tr || !tr.length) {
-            const pos = positionAt(get(route), p, t);
-            return pos ? (p.legs[Math.max(0, pos.legIdx)]?.sog ?? null) : null;
-        }
-        let best = tr[0];
-        for (const q of tr) {
-            if (q.t <= t) best = q;
-            else break;
-        }
-        return best.sog > 0 ? best.sog : null;
-    }
 </script>
 
 <style lang="less">
@@ -655,6 +567,14 @@
             :global(.g-icon) {
                 color: var(--g-accent);
             }
+        }
+    }
+    /* 320 px phones with 7 sections (SAR, 2026-12-01): each item as wide as its label, never under a 38 px touch target */
+    @media (max-width: 340px) {
+        .g-nav__item {
+            flex: 1 1 auto;
+            min-width: 38px;
+            font-size: 11px;
         }
     }
     .g-drawer {

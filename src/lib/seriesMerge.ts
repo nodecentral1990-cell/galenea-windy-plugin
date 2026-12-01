@@ -217,7 +217,7 @@ export function omToSeries(lat: number, lon: number, air: OmJson, waves: OmJson,
         lat,
         lon,
         ts: ts.length ? ts : wts,
-        model: 'Open-Meteo ECMWF IFS 0.25°',
+        model: 'Free backup: ECMWF IFS 0.25°',
         fetchedAt,
         wind: num(ha, 'wind_speed_10m'),
         windGust: num(ha, 'wind_gusts_10m'),
@@ -241,7 +241,7 @@ export function omToSeries(lat: number, lon: number, air: OmJson, waves: OmJson,
         windWave: num(hw, 'wind_wave_height'),
         windWaveDir: num(hw, 'wind_wave_direction'),
         windWavePeriod: num(hw, 'wind_wave_period'),
-        wavesModel: wts.length ? 'Open-Meteo GFS Wave 0.25°' : undefined,
+        wavesModel: wts.length ? 'Free backup: GFS Wave 0.25°' : undefined,
     };
 }
 

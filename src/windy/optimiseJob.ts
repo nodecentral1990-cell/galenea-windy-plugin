@@ -19,6 +19,7 @@ import { currentAt, forecastInfo, rollPeriodFor, waveSystems, weatherAt, type Wx
 import { plan, route, thresholds, updateRoute, vessel, workEnd, workProgress, workStart, wxSeries } from '../state';
 import { fetchSeries, runLimited } from './forecast';
 import { showPreview } from './previewLayer';
+import { ensureGeoData } from './geoDataLoad';
 
 export interface OptSettings {
     /** How far either side of the great circle the search goes */
@@ -82,6 +83,8 @@ export const routeKey = (): string => JSON.stringify(get(route).waypoints.map(w 
 let signal = { cancelled: false };
 
 export async function runOptimise(a: number, b: number, etaOverride: number | null): Promise<void> {
+    // the land map (data, downloaded once) must be in before keeping the track off land
+    await ensureGeoData().catch(() => {});
     if (get(optBusy)) return;
     const r = get(route);
     const p = get(plan);

@@ -7,6 +7,8 @@ import { logEvent } from '../lib/activityLog';
 import { sunTimes } from '../lib/astro';
 import {
     defaultDriftSettings,
+    driftLogCsv,
+    driftLogRow,
     driftParams,
     driftVel,
     enOf,
@@ -28,6 +30,7 @@ import { sphereNm } from '../lib/seaNet';
 import { currentAt, forecastInfo, weatherAt, type WxSeries } from '../lib/weather';
 import { vessel } from '../state';
 import { deviceOffline, fetchSeries } from './forecast';
+import { ensureGeoData, geoReady } from './geoDataLoad';
 
 const H = 3600e3;
 const KEY_S = 'windy-plugin-passage-plan:drift-settings';
@@ -228,7 +231,9 @@ export function computeDrift(ses: DriftSession, s: DriftSettings, series: WxSeri
     };
 }
 
-export const driftResult = derived([driftSession, driftSettings, driftWx, vessel, driftNow], ([ses, s, series, v, now]) => {
+// geoReady: the land map is downloaded (not in the bundle since the size work), so the land warnings are worked out again
+// once it is in
+export const driftResult = derived([driftSession, driftSettings, driftWx, vessel, driftNow, geoReady], ([ses, s, series, v, now]) => {
     try {
         return computeDrift(ses, s, series, v, now);
     } catch (e) {
@@ -299,6 +304,7 @@ export async function getDriftWeather(fresh = false): Promise<void> {
 
 export function startDrift(p: { lat: number; lon: number; t: number; heading?: number | null }): void {
     driftNow.set(Date.now());
+    ensureGeoData().catch(() => {});
     driftSession.set({ on: true, start: { ...p }, fixes: [] });
     driftWx.set([]);
     logEvent('drift', `Drift started at ${p.lat.toFixed(4)}, ${p.lon.toFixed(4)}, ${new Date(p.t).toISOString().slice(0, 16)}Z${p.heading != null ? `, heading ${p.heading}°` : ''}`);
@@ -309,8 +315,23 @@ export function addFix(p: DriftFix): void {
     driftNow.set(Date.now());
     driftSession.update(s => ({ ...s, fixes: [...s.fixes, { ...p }].sort((a, b) => a.t - b.t) }));
     logEvent('drift', `Drift fix ${p.lat.toFixed(4)}, ${p.lon.toFixed(4)}, ${new Date(p.t).toISOString().slice(0, 16)}Z${p.heading != null ? `, heading ${p.heading}°` : ''}`);
+    // the interval just ended, seen against the estimate, with the weather and ship figures used (drift log)
+    try {
+        const rows = driftLogRows().filter(x => x['to UTC'] === new Date(p.t).toISOString().slice(0, 16).replace('T', ' '));
+        for (const x of rows) logEvent('drift', `Drift interval (${x.side}): seen ${x['seen kn']} kn → ${x['seen toward']}°, estimate ${x['estimate kn']} kn → ${x['estimate toward']}°`, x);
+    } catch {
+        /* nothing to log yet */
+    }
     getDriftWeather().catch(() => {});
 }
+
+/** The drift log: every interval between position updates, per side shown (CSV for the owner to send; replayed in tests) */
+export function driftLogRows(r: DriftResult | null = get(driftResult)): Record<string, string | number | null>[] {
+    if (!r) return [];
+    const series = get(driftWx);
+    return r.tracks.flatMap(tr => tr.intervals.map(iv => driftLogRow(iv, tr.side, driftWxAt(series, iv.from, (iv.from.t + iv.to.t) / 2), r.params, get(vessel), r.source)));
+}
+export const driftLogText = (): string => driftLogCsv(driftLogRows());
 
 export function removeLastFix(): void {
     driftSession.update(s => ({ ...s, fixes: s.fixes.slice(0, -1) }));

@@ -56,7 +56,7 @@ async function go(page, name) {
     const seaDir = path.join(__dirname, '..', 'data', 'seaareas');
     const dataDir = path.join(__dirname, '..', 'data');
     const seaHits = [];
-    await page.route(/raw\.githubusercontent\.com\/.*\/data\/(seaareas|climate|seanet)\//, route => {
+    await page.route(/raw\.githubusercontent\.com\/.*\/data\/(seaareas|climate|seanet|geo|help)\//, route => {
         const rel = route.request().url().split('/data/seaareas/')[1] ?? '';
         if (rel) seaHits.push(rel);
         const f = path.join(dataDir, route.request().url().split('/data/')[1]);
@@ -419,14 +419,14 @@ async function go(page, name) {
     const curVals = await page.locator('.tablewrap tbody td', { hasText: /\d\.\d → \d{3}°/ }).count();
     ok(curVals > 5, `currents read automatically after the forecast: ${curVals} cells`);
     // Windy's sea (wind waves) read along the route: the format worked out from the SWH layer
-    ok(/Sea \(wind waves\): read at \d+ of \d+ times/.test(await page.locator('#pane').innerText()), "Windy's sea (wind waves) read along the route");
+    ok(/Wind sea \(wind waves\): read at \d+ of \d+ times/.test(await page.locator('#pane').innerText()), "Windy's sea (wind waves) read along the route");
     const seaRow = await page.locator('.tablewrap tbody tr').nth(1).locator('td').allInnerTexts();
     const seaCells = seaRow.slice(20, 23).join(' | ');
     ok(/^\d+\.\d \| 6 \| \d{3}°/.test(seaCells), "sea from Windy: height, period 6 s and direction in the table: " + seaCells);
     const seaLog = await page.evaluate(() => JSON.parse(localStorage.getItem('windy-plugin-passage-plan:log') || '[]').length);
     void seaLog;
     const heads = await page.locator('.tablewrap thead').innerText();
-    ok(/SWH/.test(heads) && /Sea/.test(heads) && /Swell/.test(heads) && /Date \/ time \(UTC\)/.test(heads), 'grouped columns: date/time, SWH, sea, swell');
+    ok(/SWH/.test(heads) && /Wind sea/.test(heads) && /Swell/.test(heads) && /Date \/ time \(UTC\)/.test(heads), 'grouped columns: date/time, SWH, sea, swell');
     ok((await page.locator('#pane .tablewrap thead tr.groups th').count()) >= 10, 'column groups with dividers');
     ok(/SiCW/.test(heads) && /Wx loss/.test(heads) && /SOG/.test(heads) && /Temp °C/.test(heads) && /Air/.test(heads) && /Vis nm/.test(heads), 'SiCW, weather loss, current, SOG, air/sea temperature and visibility columns');
     const visTxt = await page.locator('.tablewrap tbody').innerText();
@@ -527,7 +527,7 @@ async function go(page, name) {
         ok((await page.locator('details[open]').count()) === 1, '"All settings" closes the other groups, so the one asked for is not lost among them');
         // Settings tab still lists every group, with search and "Used in"
         const titles = await page.locator('details > summary .st-title').allInnerTexts();
-        ok(titles.length === 15 && ['Ship particulars', 'Roll and pitch estimate', 'Speed, RPM and fuel', 'Weather limits', 'Polar diagram', 'Map display', 'Route editing', 'Weather reading', 'Nautical charts and places', 'Wave chart (your colours)', 'Route optimisation', 'Safe speed and course plan', 'Drift', 'Updates', 'Activity log and usage'].every(t => titles.includes(t)), 'the Settings tab still lists every group (15)');
+        ok(titles.length === 16 && ['Ship particulars', 'Roll and pitch estimate', 'Speed, RPM and fuel', 'Weather limits', 'Polar diagram', 'Map display', 'Route editing', 'Weather reading', 'Nautical charts and places', 'Wave chart (your colours)', 'Route optimisation', 'Safe speed and course plan', 'Drift', 'SAR search patterns', 'Updates', 'Activity log and usage'].every(t => titles.includes(t)), 'the Settings tab still lists every group (16)');
         await page.locator('.st-search__in').fill('barred');
         await page.waitForTimeout(200);
         const found = await page.locator('details > summary .st-title').allInnerTexts();
@@ -535,7 +535,7 @@ async function go(page, name) {
         await page.screenshot({ path: `${out}/41-settings-search.png` });
         await page.locator('button[aria-label="Clear the search"]').click();
         await page.waitForTimeout(150);
-        ok((await page.locator('details > summary .st-title').count()) === 15, 'clearing the search brings all 15 groups back');
+        ok((await page.locator('details > summary .st-title').count()) === 16, 'clearing the search brings all 16 groups back');
         await page.locator('details#st-motion .st-used__link', { hasText: 'Weather → Map charts' }).click();
         await page.waitForTimeout(200);
         ok((await page.locator('nav.g-nav button.is-on').innerText()).includes('Weather') && (await page.locator('.g-shell > .g-seg button.is-on').innerText()).includes('Map charts'), '"Used in" link under a settings group goes to that screen');
@@ -707,7 +707,7 @@ async function go(page, name) {
     await page.evaluate(() => window.__store.set('timestamp', window.__store.get('timestamp')));
     const sbTxt = await page.locator('.sb').innerText();
     ok(/TEST ALPHA to TEST BRAVO/.test(sbTxt) && /Map time .* UTC/.test(sbTxt) && /Now .* UTC/.test(sbTxt), 'ship window shows route name and times in UTC');
-    ok(/Wind/.test(sbTxt) && /Swell/.test(sbTxt) && /Current/.test(sbTxt) && /Sea/.test(sbTxt), 'ship window lists wind, sea, swell and current');
+    ok(/Wind/.test(sbTxt) && /Swell/.test(sbTxt) && /Current/.test(sbTxt) && /Wind sea/.test(sbTxt), 'ship window lists wind, sea, swell and current');
     ok(/Wave power\s+\d+\*? kW\/m/.test(sbTxt), 'ship window shows wave power');
     ok((await page.locator('.sb polygon').count()) >= 3, 'ship window draws the arrows');
     await (await settings('Map display')).locator('label', { hasText: 'Keep the ship centred' }).locator('input').check();
@@ -811,8 +811,14 @@ async function go(page, name) {
     await page.evaluate(() => window.__map.setView([22, -36], 5, { animate: false }));
     await page.waitForTimeout(300);
     await page.screenshot({ path: `${out}/15-voyage.png` });
-    await page.locator('button', { hasText: 'End voyage' }).click();
-    ok(!/Voyage running/.test(await page.locator('#pane').innerText()), 'voyage ended');
+    // End voyage sits at the top of the card (owner, 2026-12-01) and asks again in the panel, not with a pop-up
+    const endBtn = page.locator('[data-g="voyage-end"]');
+    ok((await endBtn.count()) === 1 && (await endBtn.isVisible()), 'End voyage button at the top of the voyage card');
+    await endBtn.click();
+    ok(/Voyage running/.test(await page.locator('#pane').innerText()) && (await page.locator('[data-g="voyage-end-yes"]').count()) === 1, 'first press asks again in the panel (voyage still running)');
+    await page.locator('[data-g="voyage-end-yes"]').click();
+    await page.waitForTimeout(200);
+    ok(!/Voyage running/.test(await page.locator('#pane').innerText()) && (await page.locator('.g-card[data-g="voyage-card"] button', { hasText: 'Start voyage' }).count()) === 1, 'voyage ended, route kept, Start voyage offered again');
 
     // Route tab clean; ⚙ on the ship window opens the display settings
     await go(page, 'Route');
@@ -844,6 +850,11 @@ async function go(page, name) {
 
     // Info tab, weather data time, flag colours
     await go(page, 'Info');
+    // the plain-text chapters are a data file since 0.39 (downloaded from the public code page; here from data/help)
+    await page.locator('[data-g="guide-chapters"] details.gd').first().waitFor({ timeout: 10000 }).catch(() => {});
+    const nCh = await page.locator('[data-g="guide-chapters"] details.gd').count();
+    ok(nCh >= 18 && (await page.locator('[data-g="guide-chapters"] [data-g="data-credit"]').count()) === 1 && (await page.locator('[data-g="guide-chapters"] script, [data-g="guide-chapters"] a').count()) === 0, `Guide: ${nCh} chapters downloaded and shown (data credit line in, no scripts or links)`);
+    ok(await page.locator('[data-g="guide-chapters"] details.gd summary', { hasText: 'SAR: search patterns' }).count() === 1, 'Guide: the SAR chapter');
     const infoTxt = await page.locator('#pane').innerText();
     ok(/ECMWF/.test(infoTxt) && /GFS/.test(infoTxt) && /ICON/.test(infoTxt) && /Which one should a mariner use/.test(infoTxt), 'Info tab explains the weather models');
     await go(page, 'Weather');
@@ -866,13 +877,13 @@ async function go(page, name) {
     ok(/Roll \/ pitch estimate: roll \d+\.\d°/.test(await page.locator('#pane').innerText()), 'Polar tab shows roll / pitch at the chosen heading and speed');
     // Same wave names everywhere, with periods and encounter periods; four flags; the key is readable
     const keyTxt = await page.locator('#pane .rp-key').innerText();
-    ok(['SWH', 'Sea', 'Swell 1', 'Swell 2'].every(k => keyTxt.includes(k)) && /Encounter/.test(keyTxt) && /\d+\.\d s/.test(keyTxt), 'Polar tab key: SWH, Sea, Swell 1, Swell 2 with period and encounter period');
+    ok(['SWH', 'Wind sea', 'Swell 1', 'Swell 2'].every(k => keyTxt.includes(k)) && /Encounter/.test(keyTxt) && /\d+\.\d s/.test(keyTxt), 'Polar tab key: SWH, Sea, Swell 1, Swell 2 with period and encounter period');
     ok(await page.locator('#pane .rp-key').evaluate(el => getComputedStyle(el).color !== getComputedStyle(el).backgroundColor), 'polar key text is visible (not the same colour as its background)');
     ok((await page.locator('#pane .rp svg polygon').count()) >= 5, 'polar diagram: four wave flags and the ship arrow');
     await page.locator('#pane .rp-key').scrollIntoViewIfNeeded();
     await page.screenshot({ path: `${out}/25-polar-tab-key.png` });
     const sbTxt2 = await page.locator('.sb').innerText();
-    ok(['SWH', 'Sea', 'Swell 1', 'Swell 2'].every(k => sbTxt2.includes(k)) && /\bTe\b/.test(sbTxt2) && /\d+\.\d s/.test(sbTxt2), 'ship window lists SWH, Sea, Swell 1, Swell 2 with encounter periods');
+    ok(['SWH', 'Wind sea', 'Swell 1', 'Swell 2'].every(k => sbTxt2.includes(k)) && /\bTe\b/.test(sbTxt2) && /\d+\.\d s/.test(sbTxt2), 'ship window lists SWH, Sea, Swell 1, Swell 2 with encounter periods');
     const wxHead2 = await go(page, 'Weather').then(() => page.locator('.tablewrap thead').first().innerText());
     ok(/Swell 1/.test(wxHead2) && /Swell 2/.test(wxHead2) && (wxHead2.match(/Te/g) || []).length >= 4, 'weather table: SWH, Sea, Swell 1, Swell 2 each with an encounter period column');
     // ship window: drag the corner to resize; the diagram grows with it
@@ -929,6 +940,15 @@ async function go(page, name) {
     ok(lastObs.periodS > 0 && lastObs.observedDeg === 0 && lastObs.headingDeg >= 0 && lastObs.t > 0, 'timed roll period saved with heading, speed and UTC time');
     const motSec3 = await settings('Roll and pitch estimate');
     ok((await motSec3.locator('table.obs tbody tr').count()) === 8, 'observations listed in Settings with the plugin estimate beside each');
+    // roll check against what was seen (roll step 5, 2026-11-26): each roll logged at 1.6 x the estimate
+    const rcTxt = (await motSec3.locator('.rc-sum').innerText()).replace(/\s+/g, ' ');
+    ok(/Over 7 observations the estimate was on average 3\d % below what you saw/.test(rcTxt), 'roll check: summary in words: ' + rcTxt.slice(0, 140));
+    const diffs = await motSec3.locator('table.obs tbody td', { hasText: /^[−-]3\d %$/ }).count();
+    ok(diffs >= 6, `roll check: Diff. column about −37 % for the logged rolls (${diffs} cells)`);
+    const [dl] = await Promise.all([page.waitForEvent('download', { timeout: 10000 }).catch(() => null), motSec3.locator('button', { hasText: 'Save the comparison (CSV)' }).click()]);
+    const dlName = dl ? dl.suggestedFilename() : '';
+    const dlHead = dl ? require('fs').readFileSync(await dl.path(), 'utf8').split('\n')[0] : '';
+    ok(/^passagewise-roll-check-.*\.csv$/.test(dlName) && /^utc,lat,lon/.test(dlHead), `roll check: comparison saved as CSV (${dlName}: ${dlHead.slice(0, 40)}…)`);
     const fitBtn = motSec3.locator('button', { hasText: 'Work out the corrections' });
     if (await fitBtn.isEnabled()) {
         const tFit = Date.now();
@@ -936,6 +956,7 @@ async function go(page, name) {
         await page.waitForSelector('.cal', { timeout: 120000 });
         const calTxt = await motSec3.locator('.cal').innerText();
         ok(/roll damping × [\d.]+/.test(calTxt) && /plugin alone ±\d+ %, fine-tuned ±\d+ %/.test(calTxt), `corrections worked out (${((Date.now() - tFit) / 1000).toFixed(1)} s): ` + calTxt.split('\n')[0]);
+        ok(/changes the estimate by on average [+−-]\d+ %/.test(await motSec3.locator('.rc-sum').innerText()), 'roll check: the summary says what the fine-tuning would change');
         ok(!(await motSec3.locator('.cal input[type=checkbox]').isChecked()), 'corrections NOT used until switched on (plugin estimate stays the main figure)');
         ok(!/fine-tuned/.test(await page.locator('.sb').innerText()), 'ship window shows the plugin estimate (not fine-tuned) by default');
         await motSec3.locator('.cal label.switch').click();
@@ -1063,6 +1084,14 @@ async function go(page, name) {
     await page.mouse.click(box.x + box.width * 0.6, box.y + 30);
     const tsG1 = await page.evaluate(() => window.__store.get('timestamp'));
     ok(tsG1 !== tsG0, 'click on the graph sets the map time');
+    // forecast-end marks (owner, 2026-11-26): a switch in the graph footer, remembered, lines go away when off
+    const endOn = await page.locator('.gp__endline').count();
+    ok((await page.locator('.gp [data-g="graph-marks"] input').isChecked()) === true, `forecast-end marks switch in the graph window, on by default (${endOn} marks on this plan)`);
+    await page.locator('.gp [data-g="graph-marks"]').click();
+    await page.waitForTimeout(200);
+    ok((await page.locator('.gp__endline').count()) === 0 && JSON.parse(await page.evaluate(() => localStorage.getItem('windy-plugin-passage-plan:graphs'))).marks === false, 'forecast-end marks switched off (and remembered)');
+    await page.locator('.gp [data-g="graph-marks"]').click();
+    await page.waitForTimeout(200);
     await page.screenshot({ path: `${out}/22-graphs.png` });
     const h0 = (await page.locator('.gp').boundingBox()).height;
     const edge = await page.locator('.gp__edge--top').boundingBox();
@@ -1085,6 +1114,30 @@ async function go(page, name) {
     await page.locator('.gp__btn[title^="Original size"]').click();
     await page.waitForTimeout(200);
     ok(Math.abs((await page.locator('.gp').boundingBox()).height - 300) < 3, 'graph window back to its original size with ↺');
+    // computer: closing the panel leaves a Passagewise button; the route, ship window and graphs stay (owner, 2026-11-30)
+    {
+        const wpB = await page.locator('.pp-wp-icon').count();
+        const sbB = await page.locator('.sb').count();
+        await page.evaluate(() => { window.__opened = null; window.__bcast.on('rqstOpen', n => (window.__opened = n)); window.__plugin.$destroy(); document.getElementById('pane').style.display = 'none'; });
+        await page.waitForTimeout(400);
+        const btn = page.locator('.pp-reopen--desk .pp-reopen__open');
+        ok((await btn.count()) === 1 && /Passagewise/.test(await btn.innerText()), 'computer: panel closed, a Passagewise button stays on the map');
+        ok(wpB > 1 && (await page.locator('.pp-wp-icon').count()) === wpB, `computer: the route stays on the map (${wpB} waypoints)`);
+        ok((await page.locator('.gp').count()) === 1 && (await page.locator('.sb').count()) === sbB, 'computer: the graph window and the ship window stay on screen');
+        const b0 = await btn.boundingBox();
+        await page.mouse.move(b0.x + 20, b0.y + 10);
+        await page.mouse.down();
+        await page.mouse.move(b0.x - 120, b0.y + 90, { steps: 6 });
+        await page.mouse.up();
+        const b1 = await btn.boundingBox();
+        ok(Math.abs(b1.x - (b0.x - 140)) < 6 && Math.abs(b1.y - (b0.y + 80)) < 6 && (await page.evaluate(() => window.__opened)) == null, 'computer: the button can be dragged (and a drag does not open the panel)');
+        await btn.click();
+        ok((await page.evaluate(() => window.__opened)) === 'windy-plugin-passage-plan', 'computer: a click on the button asks Windy to open the panel again');
+        await page.evaluate(() => { document.getElementById('pane').style.display = ''; window.__plugin = new window.__PluginClass({ target: document.getElementById('pane') }); });
+        await page.waitForTimeout(600);
+        ok((await page.locator('.pp-reopen').count()) === 0 && (await page.locator('.pp-wp-icon').count()) === wpB && (await page.locator('.gp').count()) === 1 && (await page.locator('.sb').count()) === sbB, 'computer: panel open again: button gone, one route, one graph window, one ship window');
+        await page.evaluate(() => localStorage.removeItem('windy-plugin-passage-plan:reopenPos'));
+    }
     await page.evaluate(() => { window.__store.set('timestamp', Date.now() + 40 * 3600e3); window.__map.setView([0, 0], 4); });
     await page.locator('.g-head .g-now').click();
     await page.waitForTimeout(700);
@@ -1480,6 +1533,37 @@ async function go(page, name) {
         await box.locator('label', { hasText: 'Annex V: garbage' }).locator('input').check();
         await page.waitForTimeout(500);
         ok((await page.locator('path.pp-sea--a5').count()) >= 3, 'Annex V special areas drawn (' + (await page.locator('path.pp-sea--a5').count()) + ' lines)');
+        // owner's correction, 2026-12-01: no white lines, a casing under each line, light shades, the smaller areas on top
+        {
+            const sh = await page.evaluate(() => {
+                const all = [...document.querySelectorAll('path.pp-sea, path.pp-sea-case, path.pp-sea-fill')];
+                const lines = all.filter(p => p.classList.contains('pp-sea'));
+                const fills = all.filter(p => p.classList.contains('pp-sea-fill'));
+                const white = lines.filter(p => /^(#fff|#ffffff|white)$/i.test((p.getAttribute('stroke') || '').trim())).length;
+                const cases = all.filter(p => p.classList.contains('pp-sea-case')).length;
+                const idx = id => fills.findIndex(p => p.classList.contains('pp-sf-' + id));
+                const lastFill = Math.max(...fills.map(p => all.indexOf(p)));
+                const firstLine = Math.min(...lines.map(p => all.indexOf(p)));
+                const ops = [...new Set(fills.map(p => p.getAttribute('fill-opacity')))];
+                return { n: lines.length, white, cases, fills: fills.length, under: lastFill < firstLine, nea: idx('eca-nea'), ns: idx('eca-northsea'), baltic: Math.max(idx('eca-baltic'), idx('a5-baltic')), ops, balticN: fills.filter(p => /pp-sf-\w+-baltic/.test(p.getAttribute('class'))).length };
+            });
+            ok(sh.n > 0 && sh.white === 0 && sh.cases === sh.n, `IMO lines: none white, each over its white casing (${sh.n} lines, ${sh.cases} casings, ${sh.white} white)`);
+            ok(sh.fills > 0 && sh.under, `IMO areas shaded, every shade under every line (${sh.fills} shades)`);
+            ok(sh.nea >= 0 && sh.ns > sh.nea && sh.baltic > sh.ns, `shades widest first, smaller on top: North-East Atlantic ${sh.nea} < North Sea ${sh.ns} < Baltic ${sh.baltic} (drawing order)`);
+            ok(sh.balticN === 1, `the Baltic (ECA and Annex V, the same water) shaded once (${sh.balticN})`);
+            const shadeBox = box.locator('label', { hasText: 'Shade the areas' }).locator('input');
+            ok((await shadeBox.isChecked()) && (await box.locator('select').count()) >= 1, 'Settings: "Shade the areas" on by default, with a shade strength choice');
+            await box.locator('.sa__str select').selectOption('medium');
+            await page.waitForTimeout(400);
+            const op2 = await page.evaluate(() => [...new Set([...document.querySelectorAll('path.pp-sea-fill')].map(p => Number(p.getAttribute('fill-opacity'))))]);
+            ok(Math.max(...op2) > Math.max(...sh.ops.map(Number)), `"Medium" makes the shades stronger (${sh.ops.join('/')} → ${op2.join('/')})`);
+            await box.locator('.sa__str select').selectOption('light');
+            await shadeBox.uncheck();
+            await page.waitForTimeout(400);
+            ok((await page.locator('path.pp-sea-fill').count()) === 0 && (await page.locator('path.pp-sea').count()) > 0, 'shades switched off: lines only');
+            await shadeBox.check();
+            await page.waitForTimeout(400);
+        }
         await box.locator('label', { hasText: 'Also adopted, not yet in force' }).locator('input').uncheck();
         await page.waitForTimeout(500);
         const labs2 = await page.locator('.pp-sea-label').allInnerTexts();
@@ -1495,12 +1579,18 @@ async function go(page, name) {
             await page.evaluate(() => window.__map.setView([50.2, -3.5], 6, { animate: false }));
             await page.waitForTimeout(1500);
             ok((await page.locator('path.pp-zone--ts12').count()) > 0 && seaHits.some(h => /^zones\/ts12\//.test(h)), '12 nm territorial sea line drawn from its map pieces (' + (await page.locator('path.pp-zone--ts12').count()) + ' lines)');
+            const zs = await page.evaluate(() => ({
+                stroke: [...new Set([...document.querySelectorAll('path.pp-zone')].map(p => p.getAttribute('stroke')))],
+                n: document.querySelectorAll('path.pp-zone').length,
+                cases: document.querySelectorAll('path.pp-zone-case').length,
+            }));
+            ok(zs.n > 0 && zs.cases === zs.n && !zs.stroke.some(c => /^(#fff|#ffffff|white)$/i.test(c || '')), `12 nm line not white (${zs.stroke.join(', ')}), each over its white casing (${zs.cases} / ${zs.n})`);
             await page.screenshot({ path: `${out}/30d-12nm.png` });
         } else ok(false, 'distance-line data (data/seaareas/zones) missing');
         for (const t of ['SOx ECAs (SECA)', 'Annex V: garbage', '12 nm: territorial sea limit']) await box.locator('label', { hasText: t }).locator('input').uncheck();
         await box.locator('label', { hasText: 'Also adopted, not yet in force' }).locator('input').check();
         await page.waitForTimeout(400);
-        ok((await page.locator('path.pp-sea, path.pp-zone, .pp-sea-label').count()) === 0, 'all switched off: nothing left on the map');
+        ok((await page.locator('path.pp-sea, path.pp-zone, path.pp-sea-fill, path.pp-sea-case, path.pp-zone-case, .pp-sea-label').count()) === 0, 'all switched off: nothing left on the map (lines, casings, shades, names)');
         await go(page, 'Weather');
     }
     // free forecast (Open-Meteo) for times beyond a free Windy plan: stand-in answers, made-up numbers
@@ -1527,7 +1617,7 @@ async function go(page, name) {
     const wxPane = await page.locator('#pane').innerText();
     ok(omHits.length > 0, `Open-Meteo asked where the (free) Windy forecast ends (${omHits.length} requests)`);
     ok(/Your Windy plan gives 3-hour steps/.test(wxPane) && /sample days/.test(wxPane), 'free Windy plan recognised (3-hour steps, sample days left out)');
-    ok(/Open-Meteo \(free\)/.test(wxPane), 'weather data line names Open-Meteo and the times it covers');
+    ok(/Free backup/.test(wxPane) && !/Open-Meteo/.test(wxPane), 'weather data line names the free backup forecast and the times it covers (no Open-Meteo on screen, owner 2026-11-30)');
     ok((await page.locator('.tablewrap .srcmk.om').count()) > 0, 'rows filled from Open-Meteo marked OM in the weather table');
     await page.screenshot({ path: `${out}/33-free-forecast.png` });
     await page.evaluate(() => (window.__windyFree = false));
@@ -1638,11 +1728,11 @@ async function go(page, name) {
         const pwTxt = await page.locator('#pane').innerText();
         ok(/Sunrise \d\d:\d\d · sunset \d\d:\d\d/.test(pwTxt) && /Moonrise (\d\d:\d\d|—) · moonset/.test(pwTxt), 'sunrise, sunset, moonrise and moonset (UTC)');
         ok(/HW \d\d:\d\d [\d.-]+ m/.test(pwTxt) && /LW \d\d:\d\d/.test(pwTxt) && /not chart datum/.test(pwTxt), 'tide with high and low water, and the datum warning');
-        ok(/Open-Meteo marine/.test(pwTxt) && /fetched/.test(pwTxt), 'says where the data come from and when fetched');
+        ok(/Météo-France marine model/.test(pwTxt) && /fetched/.test(pwTxt) && !/Open-Meteo/.test(pwTxt), 'says where the data come from and when fetched (model named, no Open-Meteo)');
         const phRows = await page.locator('table.ph tbody tr:not(.ph__day)').count();
         ok(phRows === 24, `every hour of the day in the table (${phRows} rows)`);
         const phHead = await page.locator('table.ph thead').innerText();
-        ok(['Wind', 'Gust', 'SWH', 'Sea', 'Swell 1', 'Swell 2', 'kW/m', 'Air', 'Feels', 'Sea °C', 'Current', 'Rain', 'Tide'].every(w => phHead.includes(w)), 'hourly columns: wind, gust, SWH, sea, swell 1 and 2, power, air, feels like, sea temperature, current, rain, tide');
+        ok(['Wind', 'Gust', 'SWH', 'Wind sea', 'Swell 1', 'Swell 2', 'kW/m', 'Air', 'Feels', 'Sea °C', 'Current', 'Rain', 'Tide'].every(w => phHead.includes(w)), 'hourly columns: wind, gust, SWH, sea, swell 1 and 2, power, air, feels like, sea temperature, current, rain, tide');
         ok((await page.locator('table.ph tbody svg.g-dir').count()) > 50, 'arrows for wind, waves and current');
         await page.screenshot({ path: `${out}/35-port-weather.png` });
         const [pwDl] = await Promise.all([page.waitForEvent('download'), page.locator('.g-card__actions button', { hasText: 'PDF' }).first().click()]);
@@ -1691,7 +1781,7 @@ async function go(page, name) {
         await page.mouse.click(water.x, water.y, { button: 'right' });
         await page.waitForTimeout(200);
         const menuItems = await page.locator('.pp-menu__item').allInnerTexts();
-        ok(menuItems.length === 3 && /Port weather here/.test(menuItems[0]) && /Tides here/.test(menuItems[1]) && /Add waypoint here/.test(menuItems[2]), 'right-click on open water: Port weather here · Tides here · Add waypoint here');
+        ok(menuItems.length === 4 && /Port weather here/.test(menuItems[0]) && /Tides here/.test(menuItems[1]) && /Add waypoint here/.test(menuItems[2]) && /SAR datum here/.test(menuItems[3]), 'right-click on open water: Port weather here · Tides here · Add waypoint here · SAR datum here');
         await page.locator('.pp-menu__item', { hasText: 'Tides here' }).click();
         await page.waitForTimeout(800);
         ok((await page.locator('.g-shell > .g-seg button.is-on').innerText()).includes('Tides') && localStoragePlace(await page.evaluate(() => localStorage.getItem('windy-plugin-passage-plan:place'))) !== placeAfter && (await page.evaluate(() => JSON.parse(localStorage.getItem('windy-plugin-passage-plan:v1')).route.waypoints.length)) === wpsNow.length, '"Tides here" opens Weather → Tides for that point, route unchanged');
@@ -1717,11 +1807,11 @@ async function go(page, name) {
         await page.route(/marine-api\.open-meteo\.com/, mFake);
         await page.route(/api\.open-meteo\.com\/v1\/forecast/, vFake);
         const wr = await settings('Weather reading');
-        for (const [txt, want] of [['After a change of the route: show the weather at once', true], ['Get the new forecast by itself when Windy has a newer run', true], ['Download sea, currents and visibility', true], ["Also read Windy's own map", false]]) {
+        for (const [txt, want] of [['After a change of the route: show the weather at once', true], ['Get the new forecast by itself when Windy has a newer run', true], ['Download wind sea, currents and visibility', true], ["Also read Windy's own map", false]]) {
             const cb = wr.locator('label', { hasText: txt }).locator('input');
             if ((await cb.isChecked()) !== want) await cb.click();
         }
-        ok((await wr.locator('label', { hasText: 'After a change of the route: show the weather at once' }).count()) === 1 && (await wr.locator('label', { hasText: 'when Windy has a newer run' }).count()) === 1 && (await wr.locator('label', { hasText: 'Download sea, currents and visibility' }).count()) === 1, 'Settings → Weather reading: route changes at once, new run by itself, downloads that work with the tab hidden, Windy map optional');
+        ok((await wr.locator('label', { hasText: 'After a change of the route: show the weather at once' }).count()) === 1 && (await wr.locator('label', { hasText: 'when Windy has a newer run' }).count()) === 1 && (await wr.locator('label', { hasText: 'Download wind sea, currents and visibility' }).count()) === 1, 'Settings → Weather reading: route changes at once, new run by itself, downloads that work with the tab hidden, Windy map optional');
         // the forecast with the tab hidden: it must finish (nothing is read from Windy's drawn map any more)
         await go(page, 'Weather');
         await page.evaluate(() => { window.__hidden = true; document.dispatchEvent(new Event('visibilitychange')); });
@@ -1730,7 +1820,7 @@ async function go(page, name) {
         await page.evaluate(() => { window.__hidden = false; document.dispatchEvent(new Event('visibilitychange')); });
         const hidTxt = await page.locator('#pane').innerText();
         ok(/Done at \d\d:\d\d UTC: \d+ forecast points/.test(hidTxt) && counts.marine > 0 && counts.vis > 0, `forecast finishes with the tab hidden, sea / currents / visibility downloaded (${counts.marine} marine, ${counts.vis} visibility requests)`);
-        ok(/Sea, currents: Open-Meteo marine/.test(hidTxt), 'the weather data line says where sea, currents and visibility come from');
+        ok(/Wind sea, currents: Météo-France marine model/.test(hidTxt) && !/Open-Meteo/.test(hidTxt), 'the weather data line says where wind sea, currents and visibility come from (no Open-Meteo)');
         // a route change: the weather follows by itself, only the changed legs are fetched
         const before = counts.marine;
         await go(page, 'Route');
@@ -1826,6 +1916,10 @@ async function go(page, name) {
         ok((await card.locator('.dp-svg text', { hasText: /^3 kn$/ }).count()) === 1, 'speed rings grow with the drift (3 kn ring)');
         ok(/Roll about \d+°/.test(keyTxt) || /Roll and pitch:/.test(keyTxt), `roll and pitch while drifting: "${(keyTxt.match(/Roll[^:]*?(\d+°|:[^.]*)/) || [''])[0].slice(0, 80)}"`);
         ok(/SWH \d+\.\d m, \d+ s from \d{3}°/.test(keyTxt), 'waves with their periods in the key');
+        // wave drift (2026-11-26): what the waves add, its own brown arrow, and the sum in the key
+        ok(/Wave drift \d+\.\d kn toward \d{3}°/.test(keyTxt) && /= wind drift \+ wave drift \+ current/.test(keyTxt), `wave drift in the key: "${(keyTxt.match(/Wave drift[^)]*\)?/) || [''])[0].slice(0, 90)}"`);
+        ok((await card.locator('.dp-svg polygon[fill="#8a5a2b"]').count()) === 1, 'wave drift drawn in the drift polar (brown arrow)');
+        ok((await card.locator('[data-g="drift-noland"]').count()) === 0, 'the land map is loaded for the land warnings');
         const rowsN = await card.locator('.dr-table tbody tr').count();
         ok(rowsN >= 24, `hourly drift table (${rowsN} rows)`);
         ok((await page.locator('path.pp-drift-area').count()) === 1, 'the area the ship may be in is shaded on the map');
@@ -1859,6 +1953,8 @@ async function go(page, name) {
         await card.locator('[data-g="drift-stop"]').click();
         await page.waitForTimeout(300);
         // learning from past position updates: started 6 h ago, updates 3 h ago and now, the ship drifted further than estimated
+        // (first wait until "Stop drift" has really been saved: its confirm box is answered a moment after the click)
+        await page.waitForFunction(k => !JSON.parse(localStorage.getItem(k) || '{}').on, 'windy-plugin-passage-plan:drift', { timeout: 5000 }).catch(() => {});
         const nowMs = Date.now();
         await page.evaluate(([k, now]) => localStorage.setItem(k, JSON.stringify({ on: true, start: { lat: 45, lon: -30, t: now - 6 * 3600e3 }, fixes: [{ lat: 45.02, lon: -29.9, t: now - 3 * 3600e3 }, { lat: 45.04, lon: -29.8, t: now - 60e3 }] })), ['windy-plugin-passage-plan:drift', nowMs]);
         await page.reload();
@@ -1866,10 +1962,184 @@ async function go(page, name) {
         await go(page, 'Drift');
         await page.waitForFunction(() => /learned: wind drift/.test(document.querySelector('[data-g="drift-past"]')?.textContent || ''), null, { timeout: 15000 }).catch(() => {});
         const past = (await page.locator('[data-g="drift-past"]').innerText().catch(() => '')).replace(/\s+/g, ' ');
+        if (!past) log.push('DEBUG drift: errors=' + JSON.stringify(errors.slice(-5)) + ' session=' + (await page.evaluate(() => localStorage.getItem('windy-plugin-passage-plan:drift'))) + ' card=' + (await page.locator('[data-g="drift-card"]').innerText().catch(() => 'none')).replace(/\s+/g, ' ').slice(0, 600));
         ok(/→ .*drifted \d+\.\d kn toward \d{3}° · estimate was \d+\.\d kn toward \d{3}°/.test(past) && /learned: wind drift \d+ % faster/.test(past), `how the ship drifted, and what was learned: "${past.slice(0, 220)}"`);
+        // check against real drift: how good the estimate was, and the drift log as a file
+        const skill = (await page.locator('[data-g="drift-skill"]').innerText().catch(() => '')).replace(/\s+/g, ' ');
+        ok(/plain estimate was .* of the real drift/.test(skill), `how good the estimate was: "${skill.slice(0, 160)}"`);
+        const [dlog] = await Promise.all([page.waitForEvent('download', { timeout: 10000 }).catch(() => null), page.locator('[data-g="drift-log"]').click()]);
+        const dHead = dlog ? require('fs').readFileSync(await dlog.path(), 'utf8').split('\n')[0] : '';
+        ok(/^side,from UTC,/.test(dHead) && /wave drift kn/.test(dHead), `drift log saved as CSV: "${dHead.slice(0, 80)}…"`);
         await page.locator('[data-g="drift-card"]').screenshot({ path: `${out}/26-drift-learned.png` });
         await page.locator('[data-g="drift-stop"]').click();
         await page.waitForTimeout(300);
+    }
+
+    // SAR search patterns (owner, 2026-12-01): datum, every pattern, several ships, the aircraft, drift of the datum,
+    // table, map, "Use as my route" (one undo step) and a route file
+    {
+        await go(page, 'SAR');
+        await page.waitForTimeout(300);
+        const card = page.locator('[data-g="sar-card"]');
+        ok((await card.count()) === 1, 'SAR section opens');
+        ok(/Planning aid only\. Follow the SMC \/ OSC instructions and IAMSAR Vol\. III\./.test(await card.locator('[data-g="sar-aid"]').innerText()), 'SAR: "Planning aid only. Follow the SMC / OSC instructions and IAMSAR Vol. III." always shown');
+        const pis = card.locator('.pi');
+        await pis.nth(0).locator('input.deg').fill('45');
+        await pis.nth(0).locator('input.min').fill('0');
+        await pis.nth(0).locator('select').selectOption('N');
+        await pis.nth(1).locator('input.deg').fill('30');
+        await pis.nth(1).locator('input.min').fill('0');
+        await pis.nth(1).locator('select').selectOption('W');
+        await pis.nth(1).locator('input.min').press('Tab');
+        await page.waitForTimeout(400);
+        const res = page.locator('[data-g="sar-result"]');
+        ok((await res.count()) === 1, 'SAR: the datum typed in gives the search at once (expanding square by default)');
+        const legNm = await res.locator('[data-g="sar-table"] tbody tr').evaluateAll(trs => trs.slice(1, 7).map(tr => tr.children[3].textContent.trim()));
+        ok(legNm.join(',') === '1.00,1.00,2.00,2.00,3.00,3.00', `expanding square legs S, S, 2S, 2S, 3S, 3S (${legNm.join(', ')})`);
+        const crs = await res.locator('[data-g="sar-table"] tbody tr').evaluateAll(trs => trs.slice(1, 5).map(tr => tr.children[2].textContent.trim()));
+        ok(crs.join(' ') === '000° 090° 180° 270°', `expanding square: 90° turns to starboard (${crs.join(' ')})`);
+        ok((await page.locator('.pp-sar-num').count()) === 12 && (await page.locator('.pp-sar-datum').count()) === 1 && (await page.locator('.pp-sar-csp').count()) === 1, 'expanding square on the map: 12 leg numbers, the datum triangle, the commence search point');
+        await res.locator('[data-g="sar-show"]').click();
+        await page.waitForTimeout(500);
+        await page.screenshot({ path: `${out}/sar-01-expanding-square.png` });
+        // sector search with the second search turned 30° to the right
+        await card.locator('[data-g="sar-pattern"]').selectOption('VS');
+        await card.locator('[data-g="sar-course"]').fill('90');
+        await card.locator('[data-g="sar-course"]').press('Tab');
+        await page.waitForTimeout(400);
+        const vs = await res.locator('[data-g="sar-table"] tbody tr').evaluateAll(trs => trs.slice(1).map(tr => tr.children[2].textContent.trim()));
+        ok(vs.length === 18 && vs.slice(0, 9).join(' ') === '090° 210° 330° 330° 090° 210° 210° 330° 090°' && vs[9] === '120°', `sector search: 9 legs, 120° turns, second search from 120° (${vs.slice(0, 10).join(' ')})`);
+        await res.locator('[data-g="sar-show"]').click();
+        await page.waitForTimeout(500);
+        await page.screenshot({ path: `${out}/sar-02-sector.png` });
+        // parallel track, 4 ships, IAMSAR's pattern; then sub-areas
+        await card.locator('[data-g="sar-pattern"]').selectOption('PS');
+        await card.locator('[data-g="sar-course"]').fill('0');
+        await card.locator('[data-g="sar-ships"]').fill('4');
+        await card.locator('[data-g="sar-ships"]').press('Tab');
+        await page.waitForTimeout(400);
+        ok((await res.locator('[data-g="sar-unit"]').count()) === 4 && /PATTERN 4/.test(await res.innerText()), 'parallel track, 4 ships: four units, IAMSAR "PATTERN 4"');
+        ok((await page.locator('.pp-sar-csp').count()) === 4, 'four commence search points on the map');
+        await res.locator('[data-g="sar-show"]').click();
+        await page.waitForTimeout(500);
+        await page.screenshot({ path: `${out}/sar-03-parallel-4-ships.png` });
+        // names and call signs of the units (owner, 2026-12-01): on the map, in the table, in the files and the PDF
+        const nm = res.locator('[data-g="sar-name"]');
+        ok((await nm.count()) === 4 && (await res.locator('[data-g="sar-call"]').count()) === 4, 'a name and a call sign box for every unit');
+        await nm.nth(0).fill('MV Atlantic Star');
+        await res.locator('[data-g="sar-call"]').nth(0).fill('9HA1234');
+        await res.locator('[data-g="sar-call"]').nth(0).press('Tab');
+        await nm.nth(1).fill('MV Nordic Spirit');
+        await nm.nth(1).press('Tab');
+        await page.waitForTimeout(400);
+        const csps = await page.locator('.pp-sar-csp b').allInnerTexts();
+        ok(csps.some(t => /CSP MV Atlantic Star/.test(t)) && csps.some(t => /CSP MV Nordic Spirit/.test(t)) && (await page.locator('.pp-sar-end b', { hasText: 'MV Nordic Spirit' }).count()) === 1, `names on the map labels (${csps.slice(0, 2).join(' | ')})`);
+        ok(/MV Atlantic Star · 9HA1234/.test(await res.locator('[data-g="sar-tcap"]').innerText()), 'name and call sign over the table of legs');
+        ok((await nm.nth(1).inputValue()) === 'MV Nordic Spirit', 'typing the next box keeps what was typed (the rows are not rebuilt while typing)');
+        await res.locator('[data-g="sar-unit"]').nth(1).click();
+        await page.waitForTimeout(200);
+        ok(/MV Nordic Spirit/.test(await res.locator('[data-g="sar-tcap"]').innerText()), 'a click on a unit shows its table');
+        // a route file per unit, in the format chosen
+        const [d1] = await Promise.all([page.waitForEvent('download', { timeout: 10000 }).catch(() => null), res.locator('[data-g="sar-save-unit"]').nth(1).click()]);
+        const f1 = d1 ? fs.readFileSync(await d1.path(), 'utf8') : '';
+        ok(d1 && /^PS-MV_Nordic_Spirit-\d{8}T\d{4}Z\.rtz$/.test(d1.suggestedFilename()) && /routeName="MV Nordic Spirit - SAR Parallel track \(PS\)"/.test(f1), `ship 2's route as RTZ: ${d1 ? d1.suggestedFilename() : 'no download'}`);
+        await res.locator('[data-g="sar-fmt"]').selectOption('gpx');
+        await page.waitForTimeout(200);
+        const [d2] = await Promise.all([page.waitForEvent('download', { timeout: 10000 }).catch(() => null), res.locator('[data-g="sar-save-unit"]').nth(0).click()]);
+        ok(d2 && /^PS-MV_Atlantic_Star-\d{8}T\d{4}Z\.gpx$/.test(d2.suggestedFilename()), `own ship's route in the format chosen (GPX): ${d2 ? d2.suggestedFilename() : 'no download'}`);
+        await res.locator('[data-g="sar-fmt"]').selectOption('rtz');
+        // the files for ship 2: its route + the others as one user map (a zip)
+        await res.locator('[data-g="sar-preset"]').selectOption('ship2');
+        await page.waitForTimeout(300);
+        const chs = await res.locator('[data-g="sar-choice"]').evaluateAll(ss => ss.map(x => x.value));
+        ok(chs.join() === 'm,r,m,m', `"Set up the files for" ship 2: its route, the others in the user map (${chs.join()})`);
+        const [d3] = await Promise.all([page.waitForEvent('download', { timeout: 10000 }).catch(() => null), res.locator('[data-g="sar-save-set"]').click()]);
+        let zipNames = [];
+        if (d3) {
+            const { unzipSync, strFromU8 } = require('fflate');
+            const z = unzipSync(new Uint8Array(fs.readFileSync(await d3.path())));
+            zipNames = Object.keys(z);
+            const um = zipNames.find(n => /user-map/.test(n));
+            ok(um && /MV Atlantic Star CSP/.test(strFromU8(z[um])) && !/<trk><name>MV Nordic Spirit/.test(strFromU8(z[um])), 'the user map holds the other units with their names');
+        }
+        ok(d3 && /^PS-files-for-MV_Nordic_Spirit-.*\.zip$/.test(d3.suggestedFilename()) && zipNames.length === 2, `the files for ship 2 in one zip: ${zipNames.join(', ')}`);
+        // back to the default for own ship, by hand: ship 2 a route again would be two routes; set it in the user map
+        await res.locator('[data-g="sar-choice"]').nth(0).selectOption('r');
+        await res.locator('[data-g="sar-choice"]').nth(1).selectOption('m');
+        await page.waitForTimeout(200);
+        // the search plan as a PDF
+        const [d4] = await Promise.all([page.waitForEvent('download', { timeout: 10000 }).catch(() => null), res.locator('[data-g="sar-pdf"]').click()]);
+        const pdf = d4 ? fs.readFileSync(await d4.path()).toString('latin1') : '';
+        ok(d4 && /^Search-plan-PS-\d{8}T\d{4}Z\.pdf$/.test(d4.suggestedFilename()) && pdf.startsWith('%PDF') && /\(MV Nordic Spirit\) Tj/.test(pdf) && /Planning aid only\. Follow the SMC \/ OSC instructions and IAMSAR Vol\. III\./.test(pdf), `search plan PDF saved: ${d4 ? d4.suggestedFilename() : 'no download'}`);
+        if (d4) fs.writeFileSync(`${out}/sar-names-plan.pdf`, fs.readFileSync(await d4.path()));
+        await res.screenshot({ path: `${out}/sar-names-1-units.png` });
+        await card.locator('[data-g="sar-multi"]').selectOption('subareas');
+        await page.waitForTimeout(300);
+        ok(/4 sub-areas side by side/.test(await res.innerText()), 'parallel track, 4 ships in sub-areas');
+        // co-ordinated vessel-aircraft search: the ship's speed from Vs = S × Va / (L + S)
+        await card.locator('[data-g="sar-pattern"]').selectOption('CSC');
+        await page.waitForTimeout(300);
+        const cscTxt = (await res.innerText()).replace(/\s+/g, ' ');
+        ok(/Vs = \(S × Va\) \/ \(L \+ S\) = \(2 × 120\) \/ \(20 \+ 2\) = 10\.9 kn/.test(cscTxt) && (await res.locator('[data-g="sar-unit"]').count()) === 2, 'co-ordinated search: ship + aircraft, ship speed 10.9 kn from IAMSAR\'s formula');
+        await res.locator('[data-g="sar-show"]').click();
+        await page.waitForTimeout(500);
+        await page.screenshot({ path: `${out}/sar-04-ship-aircraft.png` });
+        // sweep width helper: 4-person liferaft, visibility 10 NM, light wind → W 4.2 NM
+        await card.locator('[data-g="sar-pattern"]').selectOption('SS');
+        await card.locator('[data-g="sar-sw"] summary').click();
+        await card.locator('[data-g="sar-sw"] input[type=number]').nth(1).fill('8');
+        await card.locator('[data-g="sar-sw"] input[type=number]').nth(1).press('Tab');
+        await page.waitForTimeout(200);
+        const swTxt = await card.locator('[data-g="sar-sw-result"]').innerText().catch(() => '');
+        ok(/WU 4\.2 NM .*W 4\.2 NM/.test(swTxt), `sweep width from the IAMSAR merchant-vessel table: "${swTxt.slice(0, 120)}"`);
+        // "Use as my route": the route becomes ship 1's pattern; Undo brings the old one back
+        const wpBefore = await page.evaluate(() => JSON.parse(localStorage.getItem('windy-plugin-passage-plan:v1')).route.waypoints.length);
+        await res.locator('[data-g="sar-use-route"]').click();
+        await page.waitForTimeout(1200);
+        const wpAfter = await page.evaluate(() => JSON.parse(localStorage.getItem('windy-plugin-passage-plan:v1')).route.waypoints.length);
+        ok(wpAfter === 13 && /Loaded "MV Atlantic Star 9HA1234 - SAR Expanding square \(SS\)"/.test(await res.innerText()), `Use as my route: 12 legs → 13 waypoints (was ${wpBefore})`);
+        // a route file of the pattern
+        const [dl] = await Promise.all([page.waitForEvent('download', { timeout: 10000 }).catch(() => null), res.locator('[data-g="sar-save-unit"]').first().click()]);
+        const rtz = dl ? fs.readFileSync(await dl.path(), 'utf8') : '';
+        ok(/<route/.test(rtz) && (rtz.match(/<waypoint /g) || []).length === 13, `SAR pattern saved as RTZ (${(rtz.match(/<waypoint /g) || []).length} waypoints)`);
+        await go(page, 'Route');
+        await page.locator('.rt-undo').click();
+        await page.waitForTimeout(800);
+        const wpUndo = await page.evaluate(() => JSON.parse(localStorage.getItem('windy-plugin-passage-plan:v1')).route.waypoints.length);
+        ok(wpUndo === wpBefore, `Undo brings the old route back (${wpUndo} waypoints)`);
+        // drift of the datum: observed wind 270° 20 kn, no current, liferaft without drogue, datum 2 h before the search
+        const now = Date.now();
+        await page.evaluate(([k, now]) => {
+            const s = JSON.parse(localStorage.getItem(k));
+            s.datum = { lat: 45, lon: -30, t: now - 2 * 3600e3, source: 'test' };
+            s.cst = now;
+            s.drift = { ...s.drift, on: true, object: 'raft', wind: 'observed', windDir: 270, windKn: 20, current: 'none', withWater: false };
+            localStorage.setItem(k, JSON.stringify(s));
+        }, ['windy-plugin-passage-plan:sar', now]);
+        await page.reload();
+        await page.waitForTimeout(1500);
+        await go(page, 'SAR');
+        await page.waitForTimeout(500);
+        const drTxt = (await page.locator('[data-g="sar-drift"]').innerText().catch(() => '')).replace(/\s+/g, ' ');
+        ok(/1\.42 kn toward 090°/.test(drTxt) && /moved 2\.8 nm on 090°/.test(drTxt), `datum drift: leeway 7.1 % of 20 kn = 1.42 kn downwind, 2.8 nm in 2 h: "${drTxt.slice(0, 160)}"`);
+        ok((await page.locator('.pp-sar-datum').count()) === 2, 'the datum and the drifted datum on the map');
+        // time stamps along the moving datum (owner, 2026-12-01)
+        const ddLabels = await page.locator('.pp-sar-ddot b').allInnerTexts();
+        ok(ddLabels.length >= 1 && ddLabels.every(t => /^\d{4}Z$/.test(t)), `time stamps on the moving datum (${ddLabels.length}: ${ddLabels.slice(0, 4).join(', ')})`);
+        await page.locator('[data-g="sar-result"]').locator('[data-g="sar-show"]').click();
+        await page.waitForTimeout(500);
+        await page.screenshot({ path: `${out}/sar-05-drifted-datum.png` });
+        await page.locator('[data-g="sar-card"]').screenshot({ path: `${out}/sar-06-inputs.png` });
+        await page.locator('[data-g="sar-result"]').screenshot({ path: `${out}/sar-07-table.png` });
+        // the gear opens the SAR settings in place
+        await page.locator('[data-g="sar-card"] [data-g="gear"]').click();
+        await page.waitForTimeout(300);
+        ok((await page.locator('[data-g="sar-card"] .g-fold [data-g="sar-set-num"]').count()) === 1, 'SAR gear: the SAR settings open in place');
+        await page.locator('[data-g="sar-card"] .g-fold__done').first().click();
+        // off the map again for the rest of the walk
+        await page.locator('[data-g="sar-result"] button', { hasText: 'Hide from the map' }).click();
+        await page.waitForTimeout(300);
+        ok((await page.locator('.pp-sar-num').count()) === 0, 'Hide from the map takes the pattern off');
     }
 
     // Updates: newer version found, one-click install through Windy, or the manual steps

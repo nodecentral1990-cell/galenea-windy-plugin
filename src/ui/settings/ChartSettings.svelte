@@ -29,14 +29,14 @@
         </Hint>
     </div>
     <div class="sa__grp">Emission control areas (MARPOL Annex VI)</div>
-    <label class="gs-check"><input type="checkbox" checked={$seaAreaLayers.sox} on:change={e => set('sox', e.currentTarget.checked)} /><i class="sa__sw" style={sw('eca')} /> SOx ECAs (SECA): 0.10 % sulphur fuel</label>
-    <label class="gs-check"><input type="checkbox" checked={$seaAreaLayers.nox} on:change={e => set('nox', e.currentTarget.checked)} /><i class="sa__sw" style={sw('eca')} /> NOx ECAs (NECA): Tier III engines</label>
-    <label class="gs-check sa__sub"><input type="checkbox" checked={$seaAreaLayers.future} on:change={e => set('future', e.currentTarget.checked)} /><i class="sa__sw" style={sw('eca', true)} /> Also adopted, not yet in force (North-East Atlantic ECA, in force 1 Sep 2027)</label>
+    <label class="gs-check"><input type="checkbox" checked={$seaAreaLayers.sox} on:change={e => set('sox', e.currentTarget.checked)} /><i class="sa__sw" style={sw('eca', false, $seaAreaLayers.shade)} /> SOx ECAs (SECA): 0.10 % sulphur fuel</label>
+    <label class="gs-check"><input type="checkbox" checked={$seaAreaLayers.nox} on:change={e => set('nox', e.currentTarget.checked)} /><i class="sa__sw" style={sw('eca', false, $seaAreaLayers.shade)} /> NOx ECAs (NECA): Tier III engines</label>
+    <label class="gs-check sa__sub"><input type="checkbox" checked={$seaAreaLayers.future} on:change={e => set('future', e.currentTarget.checked)} /><i class="sa__sw" style={sw('eca', true, $seaAreaLayers.shade)} /> Also adopted, not yet in force (North-East Atlantic ECA, in force 1 Sep 2027)</label>
     <div class="sa__grp">MARPOL special areas</div>
-    <label class="gs-check"><input type="checkbox" checked={$seaAreaLayers.a1} on:change={e => set('a1', e.currentTarget.checked)} /><i class="sa__sw" style={sw('a1')} /> Annex I: oil</label>
-    <label class="gs-check"><input type="checkbox" checked={$seaAreaLayers.a2} on:change={e => set('a2', e.currentTarget.checked)} /><i class="sa__sw" style={sw('a2')} /> Annex II: noxious liquid substances (Antarctic; persistent floating products areas)</label>
-    <label class="gs-check"><input type="checkbox" checked={$seaAreaLayers.a4} on:change={e => set('a4', e.currentTarget.checked)} /><i class="sa__sw" style={sw('a4')} /> Annex IV: sewage (Baltic, passenger ships)</label>
-    <label class="gs-check"><input type="checkbox" checked={$seaAreaLayers.a5} on:change={e => set('a5', e.currentTarget.checked)} /><i class="sa__sw" style={sw('a5')} /> Annex V: garbage</label>
+    <label class="gs-check"><input type="checkbox" checked={$seaAreaLayers.a1} on:change={e => set('a1', e.currentTarget.checked)} /><i class="sa__sw" style={sw('a1', false, $seaAreaLayers.shade)} /> Annex I: oil</label>
+    <label class="gs-check"><input type="checkbox" checked={$seaAreaLayers.a2} on:change={e => set('a2', e.currentTarget.checked)} /><i class="sa__sw" style={sw('a2', false, $seaAreaLayers.shade)} /> Annex II: noxious liquid substances (Antarctic; persistent floating products areas)</label>
+    <label class="gs-check"><input type="checkbox" checked={$seaAreaLayers.a4} on:change={e => set('a4', e.currentTarget.checked)} /><i class="sa__sw" style={sw('a4', false, $seaAreaLayers.shade)} /> Annex IV: sewage (Baltic, passenger ships)</label>
+    <label class="gs-check"><input type="checkbox" checked={$seaAreaLayers.a5} on:change={e => set('a5', e.currentTarget.checked)} /><i class="sa__sw" style={sw('a5', false, $seaAreaLayers.shade)} /> Annex V: garbage</label>
     <div class="sa__grp">Distance from land and sea zones</div>
     {#each ZONE_KINDS as k}
         <label class="gs-check"><input type="checkbox" checked={$seaAreaLayers[k]} on:change={e => set(k, e.currentTarget.checked)} /><i class="sa__sw" style={zsw(k)} /> {ZONE_LABEL[k]}{ZONE_MIN_ZOOM[k] > 3 ? ` (from zoom ${ZONE_MIN_ZOOM[k]})` : ''}</label>
@@ -51,12 +51,27 @@
         </Hint>
     </div>
     <label class="gs-check"><input type="checkbox" checked={$seaAreaLayers.labels} on:change={e => set('labels', e.currentTarget.checked)} /> Names of the areas on the map (point at one for its rule and source)</label>
+    <div class="sa__row">
+        <label class="gs-check"><input type="checkbox" checked={$seaAreaLayers.shade} on:change={e => set('shade', e.currentTarget.checked)} /> Shade the areas</label>
+        <Hint title="Shaded areas" width={340}>
+            <p>Smaller areas lie on top. Water in several areas is shaded once; the lines show which apply. The nm and EEZ limits are lines only. Coast: Natural Earth map.</p>
+        </Hint>
+    </div>
+    {#if $seaAreaLayers.shade}
+        <label class="sa__str"
+            >Shade strength
+            <select bind:value={$seaAreaLayers.shadeStrength}>
+                <option value="light">Light</option>
+                <option value="medium">Medium</option>
+            </select></label
+        >
+    {/if}
     {#if $seaAreaStatus}<div class="g-status">{$seaAreaStatus}</div>{/if}
     {#if shownAreas.length}
         <details class="sa__list">
             <summary>What the lines on the map are ({shownAreas.length})</summary>
             {#each shownAreas as a}
-                <div class="sa__item"><i class="sa__sw" style={sw(a.g, !!a.future)} /><b>{a.name}</b>{a.note ? `: ${a.note}` : ''} <span class="pp-note">Source: {a.src}.</span></div>
+                <div class="sa__item"><i class="sa__sw" style={sw(a.g, !!a.future, $seaAreaLayers.shade)} /><b>{a.name}</b>{a.note ? `: ${a.note}` : ''} <span class="pp-note">Source: {a.src}.</span></div>
             {/each}
         </details>
     {/if}
@@ -76,8 +91,13 @@
     import { AREA_STYLE, ZONE_KINDS, ZONE_LABEL, ZONE_MIN_ZOOM, ZONE_STYLE, areaWanted, imoAreas, seaAreaStatus, type ImoArea } from '../../windy/seaAreasLayer';
 
     const set = (k: keyof SeaAreaLayers, v: boolean) => seaAreaLayers.update(c => ({ ...c, [k]: v }));
-    const dash = (d: string | undefined, color: string) => (d ? `background: repeating-linear-gradient(90deg, ${color} 0 4px, transparent 4px 7px)` : `background: ${color}`);
-    const sw = (g: ImoArea['g'], future = false) => dash(future || AREA_STYLE[g].dashArray ? 'x' : undefined, AREA_STYLE[g].color);
+    // the key beside each switch: the line in its colour with a white edge (its casing on the map); IMO areas also the shade
+    const ln = (d: unknown, c: string) => (d ? `repeating-linear-gradient(90deg,${c} 0 4px,#fff 4px 7px)` : `linear-gradient(${c},${c})`);
+    const dash = (d: string | undefined, c: string) => `background:${ln(d, c)};box-shadow:0 0 0 1.5px #fffc`;
+    const sw = (g: ImoArea['g'], future = false, shade = true) => {
+        const c = AREA_STYLE[g].color;
+        return `height:11px;background:${ln(future || AREA_STYLE[g].dashArray, c)} top/100% 3px no-repeat,${shade ? c + '33' : '#fff'};box-shadow:0 0 0 1.5px #fffc`;
+    };
     const zsw = (k: (typeof ZONE_KINDS)[number]) => dash(ZONE_STYLE[k].dashArray, ZONE_STYLE[k].color);
     $: shownAreas = $imoAreas.filter(a => areaWanted(a, $seaAreaLayers));
 </script>
@@ -117,6 +137,17 @@
         vertical-align: middle;
         border-radius: 1px;
         flex: none;
+    }
+    .sa__str {
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 6px;
+        margin: 2px 0 4px 22px;
+        select {
+            min-width: 0;
+            max-width: 100%;
+        }
     }
     .sa__list {
         margin-top: 6px;

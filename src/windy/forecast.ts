@@ -396,7 +396,7 @@ async function loadSeries(lat: number, lon: number, step: 1 | 3): Promise<WxSeri
 
 const omLabel = IS_APP
     ? { air: 'Open-Meteo ECMWF IFS 0.25° (earlier days)', waves: 'Open-Meteo GFS Wave 0.25° (earlier days)' }
-    : { air: 'Open-Meteo (free): ECMWF IFS 0.25°', waves: 'Open-Meteo (free): GFS Wave 0.25°' };
+    : { air: 'Free backup: ECMWF IFS 0.25°', waves: 'Free backup: GFS Wave 0.25°' };
 const omCache = new Map<string, Promise<WxSeries | null>>();
 /** Last Open-Meteo problem, for the weather tab and the activity log */
 export const omStatus: { used: number; failed: number; lastError: string } = { used: 0, failed: 0, lastError: '' };

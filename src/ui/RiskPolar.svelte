@@ -70,7 +70,7 @@
         {#if !compact}
             <Hint title="What the colours mean" size={14}>
                 <p>Coloured: headings and speeds where the IMO MSC.1/Circ.1228 checks warn <b>with the waves now</b> (at or above your warning heights, Settings → Weather limits), one colour per warning. The <b>darker middle</b> is closer to the exact condition (e.g. encounter period nearer the roll period): closeness, not a probability.{#if $polarPale} Pale: would warn if the waves were higher.{/if}</p>
-                <p>Sectors come from {wx.seaWindy ? 'Sea' : 'SWH'}, Swell 1 and Swell 2{wx.seaWindy ? ' (the SWH flag is for reference: it is sea and swell together)' : ''}.</p>
+                <p>Sectors come from {wx.seaWindy ? 'Wind sea' : 'SWH'}, Swell 1 and Swell 2{wx.seaWindy ? ' (the SWH flag is for reference: it is wind sea and swell together)' : ''}.</p>
             </Hint>
         {/if}
         {#if hiddenKinds.length}<b>Switched off here:</b> {hiddenKinds.map(k => ZONE_LABEL[k]).join(', ')} (still checked and listed).{/if}

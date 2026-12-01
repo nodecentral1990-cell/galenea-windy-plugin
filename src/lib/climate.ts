@@ -73,9 +73,10 @@ export const monthName = (m: number) => MONTHS[(m - 1 + 12) % 12];
 /**
  * The usual weather (monthly means) at a place as a weather point: wind (mean speed, usual direction FROM), SWH, sea,
  * swell 1, swell 2 (mean heights; periods and directions weighted by wave energy). Waves are taken from a neighbouring
- * square when the nearest one is land. Null when there is nothing there.
+ * square when the nearest one is land. Null when there is nothing there. With `bad`, the wind and SWH are the bad-day
+ * (90th percentile) values instead (for the slow-case ETA only; the sea / swell parts stay the usual ones).
  */
-export function climatePoint(m: ClimMonth, lat: number, lon: number): WxPoint | null {
+export function climatePoint(m: ClimMonth, lat: number, lon: number, bad = false): WxPoint | null {
     const row = Math.round((m.lat0 - lat) / m.step);
     const col = Math.round(((((lon - m.lon0) % 360) + 360) % 360) / m.step) % m.nlon;
     if (row < 0 || row >= m.nlat) return null;
@@ -117,14 +118,14 @@ export function climatePoint(m: ClimMonth, lat: number, lon: number): WxPoint | 
         hsGt6Pct: val(m, 'hs_gt6', iw),
     };
     return {
-        windKn: wind,
+        windKn: bad ? (stats.windP90 ?? wind) : wind,
         gustKn: null,
         windDir: val(m, 'w_dir', i0),
         pressureHpa: null,
         precipMm: null,
         fog: false,
         thunder: false,
-        hs,
+        hs: bad ? (stats.hsP90 ?? hs) : hs,
         hsDir: big?.d ?? null,
         hsPeriod,
         sw1: s1.h,
@@ -156,11 +157,11 @@ export function climateWords(c: ClimStats): string {
 
 // ---------- the source the weather code asks (set by the plugin once months are loaded) ----------
 
-let source: ((lat: number, lon: number, t: number) => WxPoint | null) | null = null;
+let source: ((lat: number, lon: number, t: number, bad?: boolean) => WxPoint | null) | null = null;
 export function setClimateSource(fn: typeof source): void {
     source = fn;
 }
-/** Climate weather at a place and time, or null (switched off, month not loaded, no data) */
-export function climateAt(lat: number, lon: number, t: number): WxPoint | null {
-    return source ? source(lat, lon, t) : null;
+/** Climate weather at a place and time, or null (switched off, month not loaded, no data); `bad` = bad-day wind and SWH */
+export function climateAt(lat: number, lon: number, t: number, bad = false): WxPoint | null {
+    return source ? source(lat, lon, t, bad) : null;
 }

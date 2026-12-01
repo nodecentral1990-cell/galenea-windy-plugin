@@ -5,6 +5,7 @@
 import { IS_APP } from '../lib/appMode';
 import { idbGet, idbSet } from '../lib/idbCache';
 import { seaNetReady, setSeaNetData, type SeaNetData } from '../lib/seaNet';
+import { ensureGeoData } from './geoDataLoad';
 
 export const SEANET_WEB = 'https://raw.githubusercontent.com/nodecentral1990-cell/galenea-windy-plugin/main/data/seanet/seanet.json';
 /** In the Galenea app the file is inside the app (galenea-app/scripts/copy-data.mjs): no internet needed */
@@ -14,7 +15,9 @@ const KEEP_MS = 365 * 86400e3;
 let loading: Promise<void> | null = null;
 
 export function ensureSeaNet(): Promise<void> {
-    if (seaNetReady()) return Promise.resolve();
+    // the port list comes with it (Distances, ports along the route)
+    const geo = ensureGeoData().catch(() => {});
+    if (seaNetReady()) return geo;
     if (!loading)
         loading = (async () => {
             if (IS_APP) {
@@ -39,5 +42,5 @@ export function ensureSeaNet(): Promise<void> {
         })().finally(() => {
             if (!seaNetReady()) loading = null;
         });
-    return loading;
+    return Promise.all([loading, geo]).then(() => {});
 }

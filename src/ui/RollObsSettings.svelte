@@ -13,31 +13,42 @@
 {#if !obs.length}
     <p class="pp-note">No observations yet.</p>
 {:else}
+    <div class="rc-sum">
+        <b>Check: the estimate against what you saw</b> <Hint title="Check against your observed rolls"><p>For every roll you logged, the plugin works its estimate out again from the
+            waves kept with the entry, at the heading, speed and loading (GM, draft, roll period) of that time, in the same terms
+            as your reading (biggest in 10–20 min or steady; clinometer height allowed for). <b>Diff.</b> = estimate − seen.
+            Nothing here changes the estimate: the fine-tuning is used only if you switch it on below. <b>Save the comparison</b>
+            gives a CSV file you can send, so the plugin's defaults can be checked against real ships.</p></Hint>
+        {#each summary as line}<div>{line}</div>{/each}
+        <button class="pp-btn pp-btn--ghost small" on:click={saveCsv}>Save the comparison (CSV)</button>
+    </div>
     <div class="pp-scroll tw">
         <table class="tbl obs">
             <thead>
                 <tr>
                     <th><input type="checkbox" checked={sel.size === obs.length} on:change={allSel} title="Select all" /></th>
                     <th>UTC</th><th class="g">Hdg / kn</th><th title="SWH and swell 1 at the time (kept with the entry)">Waves</th>
-                    <th class="g" title="What you saw">Seen</th><th title="Plugin's own estimate at the time, same kind (biggest in 10–20 min, or steady)">Plugin</th>
+                    <th class="g" title="What you saw">Seen</th><th title="Plugin's own estimate for that time, heading, speed and loading, same kind (biggest in 10–20 min, or steady)">Plugin</th><th title="Estimate − seen, % of what you saw">Diff.</th>
                     <th class="g" title="Roll period you timed with the stopwatch (rolls counted)">Period timed</th><th title="Plugin's mean roll period in those waves at the time">Plugin</th>
                     {#if cal}<th title="Estimate with the corrections">Fine-tuned</th>{/if}
                     <th class="g">Used?</th>
                 </tr>
             </thead>
             <tbody>
-                {#each obs as o}
+                {#each rows as r (r.o.id)}
+                    {@const o = r.o}
                     <tr class:on={sel.has(o.id)} on:click={e => rowClick(o.id, e)}>
                         <td><input type="checkbox" checked={sel.has(o.id)} on:click|stopPropagation={() => toggle(o.id)} /></td>
                         <td class="nowrap">{fmtTime(o.t)}</td>
                         <td class="g nowrap">{deg3(o.headingDeg)} / {o.speedKn.toFixed(1)}</td>
                         <td class="nowrap">SWH {f1(o.waves.hs)} · Sw1 {f1(o.waves.sw1)} m {f0(o.waves.sw1Period)} s</td>
                         <td class="g nowrap">{#if o.observedDeg > 0}<b>{o.observedDeg.toFixed(1)}°</b> {o.kind === 'max' ? 'max' : 'steady'}{:else}—{/if}</td>
-                        <td class="nowrap">{o.estimateDeg != null ? `${o.estimateDeg.toFixed(1)}°` : '—'}</td>
+                        <td class="nowrap">{r.est != null ? `${r.est.toFixed(1)}°` : '—'}</td>
+                        <td class="nowrap">{r.diffPct != null ? `${r.diffPct >= 0 ? '+' : '−'}${Math.abs(r.diffPct).toFixed(0)} %` : '—'}</td>
                         <td class="g nowrap">{o.periodS ? `${o.periodS.toFixed(1)} s (${o.periodRolls})` : '—'}</td>
-                        <td class="nowrap">{o.estimatePeriodS ? `${o.estimatePeriodS.toFixed(1)} s` : '—'}</td>
-                        {#if cal}<td class="nowrap">{fitAfter[o.id] != null ? `${fitAfter[o.id].toFixed(1)}°` : '—'}</td>{/if}
-                        <td class="g nowrap">{obsUnusable(o) || 'yes'}</td>
+                        <td class="nowrap">{r.estPeriodS ? `${r.estPeriodS.toFixed(1)} s` : '—'}</td>
+                        {#if cal}<td class="nowrap">{r.tuned != null && o.observedDeg > 0 ? `${r.tuned.toFixed(1)}°` : '—'}</td>{/if}
+                        <td class="g nowrap">{r.why || 'yes'}</td>
                     </tr>
                 {/each}
             </tbody>
@@ -75,6 +86,8 @@
     import { logEvent } from '../lib/activityLog';
     import { baseShip, calibState, motionOptions } from '../lib/motionEstimate';
     import { fitCalibration, MIN_OBS, obsUnusable } from '../lib/rollCalib';
+    import { checkCsv, checkRows, checkSummary, type CheckRow } from '../lib/rollCheck';
+    import { downloadFile } from './download';
     import { rollPeriodFor } from '../lib/weather';
     import { vessel, workEnd, workProgress, workStart } from '../state';
 
@@ -82,7 +95,23 @@
     $: cal = $vessel.rollCalib ?? null;
     $: state = calibState($vessel);
     $: usable = obs.filter(o => !obsUnusable(o)).length;
-    let fitAfter: Record<string, number> = {};
+    // the check: worked out again only when what it depends on changes (2 estimates per entry)
+    let rows: CheckRow[] = [];
+    let rowsKey = '';
+    $: {
+        const ship = baseShip($vessel);
+        const opts = motionOptions($vessel);
+        const key = JSON.stringify([ship, opts, obs, cal?.dampingFactor, cal?.periodFactor, $vessel.clinometerHeightM]);
+        if (key !== rowsKey) {
+            rowsKey = key;
+            rows = ship ? checkRows(obs, ship, opts, $vessel.clinometerHeightM ?? null, cal) : obs.map(o => ({ o, est: null, estPeriodS: null, tuned: null, diffPct: null, why: obsUnusable(o) }));
+        }
+    }
+    $: summary = baseShip($vessel) ? checkSummary(rows, cal) : ['Ship particulars incomplete (LBP, breadth, drafts, GM): no estimate to compare.'];
+    function saveCsv() {
+        downloadFile(checkCsv(rows, $vessel, motionOptions($vessel).periodKind ?? 'tm-1'), 'text/csv', `passagewise-roll-check-${new Date().toISOString().slice(0, 10)}.csv`);
+        logEvent('rollobs', `Roll check saved as CSV (${rows.length} observations)`);
+    }
     let sel = new Set<string>();
     let busy = false;
     let status = '';
@@ -129,7 +158,6 @@
                 status = r.reason ?? 'Could not work it out.';
                 return;
             }
-            fitAfter = r.after;
             const prevOn = $vessel.rollCalib?.on ?? false;
             vessel.update(v => ({
                 ...v,
@@ -149,7 +177,6 @@
     function clearCal() {
         if (!confirm('Remove the corrections? The estimate goes back to the plugin alone (your observations are kept).')) return;
         vessel.update(v => ({ ...v, rollCalib: null }));
-        fitAfter = {};
         status = '';
     }
 </script>
@@ -211,6 +238,19 @@
     }
     .rm {
         align-self: flex-start;
+    }
+    .rc-sum {
+        background: rgba(255, 255, 255, 0.06);
+        border-radius: 4px;
+        padding: 6px 8px;
+        margin: 4px 0;
+        font-size: 11px;
+        display: flex;
+        flex-direction: column;
+        gap: 3px;
+        button {
+            align-self: flex-start;
+        }
     }
     .switch {
         display: inline-flex;

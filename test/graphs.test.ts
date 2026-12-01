@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { axisPlan, GRAPH_SERIES, niceTicks, seriesById } from '../src/lib/graphSeries';
+import { axisPlan, forecastEnds, GRAPH_SERIES, niceTicks, seriesById } from '../src/lib/graphSeries';
 import { emptyVessel } from '../src/lib/model';
 
 const row = (o: Record<string, unknown>) => ({ time: 0, pos: { lat: 0, lon: 0, course: 90 }, speedKn: 12, stopped: false, sicw: 13, lossKn: 1, sog: 12.5, curAlong: null, wx: null, ...o }) as never;
@@ -27,4 +27,22 @@ test('graph axes: first unit left, second right; directions 0–360; round ticks
     assert.deepEqual(a.ranges['°'], [0, 360]);
     assert.equal(a.ranges.kn[0], 0, 'speeds start at 0');
     assert.deepEqual(niceTicks(0, 37.8), [0, 10, 20, 30]);
+});
+
+test('forecast-end marks: where the current forecast and the weather forecast end (owner, 2026-11-26)', () => {
+    const H = 3600e3;
+    const row = (h: number, wx: Record<string, unknown> | null, stopped = false) => ({ time: h * H, stopped, wx }) as never;
+    // currents for 0-200 h, none from 203 h, climate from 360 h
+    const rows = [...Array(140)].map((_, i) => {
+        const h = i * 3;
+        return row(h, h >= 360 ? { clim: {} } : h <= 200 ? { currentKn: 0.4 } : { currentKn: null });
+    });
+    assert.deepEqual(forecastEnds(rows), [
+        { t: 198 * H, kind: 'current' },
+        { t: 360 * H, kind: 'forecast' },
+    ]);
+    // currents all the way, forecast covers the whole plan: no marks
+    assert.deepEqual(forecastEnds([0, 3, 6].map(h => row(h, { currentKn: 0.2 }))), []);
+    // no forecast at all: no marks
+    assert.deepEqual(forecastEnds([0, 3].map(h => row(h, null))), []);
 });

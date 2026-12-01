@@ -37,9 +37,9 @@
     Show isobars (pressure lines) when the plugin opens
 </label>
 {#if !IS_APP}
-<label class="check" title="On a phone, Windy closes the plugin when its panel is pulled all the way down. This leaves a small Galenea tab at the bottom of the map: one tap opens the plugin again, with your route as it was.">
+<label class="check" title="When the panel is closed (on a phone also when it is pulled all the way down), a small Passagewise button stays on the map and the route, ships, charts, graph and ship windows keep working; one click opens the panel again. On a computer the button can be dragged. Its ✕ closes Passagewise fully.">
     <input type="checkbox" bind:checked={$reopenTab} />
-    Phones: leave a "Galenea" tab on the map when the panel is pulled down (tap to open again)
+    Leave a "Passagewise" button on the map when the panel is closed, and keep the route and windows on screen (click it to open again)
 </label>
 {/if}
 {/if}
@@ -75,6 +75,10 @@
     </div>
 {/if}
 {#if !part || part === 'windows'}
+<label class="check" title="Grey dashed lines in the graph window where the ocean current forecast ends (about 8-10 days) and where the weather forecast ends (the usual weather of the month, C, after)" data-g="set-graph-marks">
+    <input type="checkbox" checked={$graphState.marks} on:change={e => graphState.update(g => ({ ...g, marks: e.currentTarget.checked }))} />
+    Graphs: mark where the current forecast and the weather forecast end
+</label>
 <label class="check" title="The map pans so the ship at Windy's slider time stays in the middle. The map stays north up.">
     <input type="checkbox" bind:checked={$followShip} />
     Keep the ship centred on the map (the map follows the ship, north up)
@@ -105,7 +109,7 @@
     import { FLAG_PALETTE, type FlagColors } from '../lib/shipGlyph';
     const FLAG_KINDS: [keyof FlagColors, string][] = [
         ['swh', 'SWH'],
-        ['sea', 'Sea'],
+        ['sea', 'Wind sea'],
         ['swell', 'Swell 1'],
         ['swell2', 'Swell 2'],
     ];

@@ -18,7 +18,7 @@ const ok = (c, m) => log.push((c ? 'PASS ' : 'FAIL ') + tag + m);
 /** Buttons, links, boxes and switches on screen that are smaller than a 38 px touch target, and text boxes under 16 px */
 const scanPage = () => {
     const vis = e => { const st = getComputedStyle(e); const b = e.getBoundingClientRect(); return st.visibility !== 'hidden' && st.display !== 'none' && b.width > 0 && b.height > 0; };
-    const name = e => (e.tagName.toLowerCase() + '.' + String(e.className && e.className.baseVal === undefined ? e.className : '').trim().split(/\s+/).filter(c => !/^svelte-/.test(c)).slice(0, 2).join('.') + ' "' + (e.innerText || e.getAttribute('aria-label') || e.title || '').trim().replace(/\s+/g, ' ').slice(0, 20) + '"');
+    const name = e => (e.tagName.toLowerCase() + '.' + String(e.className && e.className.baseVal === undefined ? e.className : '').trim().split(/\s+/).filter(c => !/^(svelte-|pw[0-9a-z]{4,}$)/.test(c)).slice(0, 2).join('.') + ' "' + (e.innerText || e.getAttribute('aria-label') || e.title || '').trim().replace(/\s+/g, ' ').slice(0, 20) + '"');
     const small = [];
     const tiny = [];
     for (const e of document.querySelectorAll('.pp button, .pp select, .pp summary, .pp input, .pp textarea, .pp label.switch, .pp label.gp__sw, .g-pop button')) {
@@ -54,6 +54,13 @@ async function run(browser, W, H, out) {
     const errors = [];
     page.on('pageerror', e => errors.push(String(e)));
     await page.route(/open-meteo\.com|openseamap|gebco/, r => r.fulfill({ status: 200, body: '{}' }));
+    // the plugin's data files (public code page on GitHub) from this folder: the test computer cannot reach GitHub's raw files
+    await page.route(/raw\.githubusercontent\.com\/.*\/data\//, route => {
+        const dataDir = path.join(__dirname, '..', 'data');
+        const f = path.join(dataDir, route.request().url().split('/data/')[1]);
+        if (!f.startsWith(dataDir) || !require('fs').existsSync(f)) return route.fulfill({ status: 404, headers: { 'access-control-allow-origin': '*' }, body: 'not found' });
+        return route.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: require('fs').readFileSync(f) });
+    });
     await page.goto('file://' + path.join(__dirname, 'dist/index.html'));
     await page.waitForTimeout(600);
     const noSideScroll = async name => {
@@ -301,8 +308,32 @@ async function run(browser, W, H, out) {
     await seg('Compare'); await page.waitForTimeout(200); await shot('p09-compare'); await noSideScroll('Compare'); await scan('Compare');
     await nav('Drift'); await page.waitForTimeout(200); await shot('p09b-drift'); await noSideScroll('Drift'); await scan('Drift');
     ok((await page.locator('[data-g="drift-start"]').count()) === 1, 'Drift on the phone: the start form is there');
+    // SAR (owner, 2026-12-01): the seventh section fits the bar with its label whole; datum, pattern, table on the phone
+    {
+        const labels = await page.locator('nav.g-nav button').evaluateAll(bs => bs.map(b => { const s = b.querySelector('span'); return { t: s.textContent, cut: s.scrollWidth > s.clientWidth + 1 || b.getBoundingClientRect().right > window.innerWidth + 1 }; }));
+        ok(labels.length === 7 && labels.every(l => !l.cut), `section bar: 7 sections, no label cut off (${labels.filter(l => l.cut).map(l => l.t).join(', ') || 'all whole'})`);
+        await nav('SAR'); await page.waitForTimeout(200);
+        ok(/Planning aid only\. Follow the SMC \/ OSC instructions and IAMSAR Vol\. III\./.test(await page.locator('[data-g="sar-aid"]').innerText()), 'SAR on the phone: the planning-aid line');
+        ok((await page.locator('[data-g="sar-pick"]').count()) === 0, 'SAR on the phone: no "Pick on the map" (Windy hides the map)');
+        await shot('p09c-sar'); await noSideScroll('SAR'); await scan('SAR');
+        const sp = page.locator('[data-g="sar-card"] .pi');
+        await sp.nth(0).locator('input.deg').fill('20'); await sp.nth(0).locator('input.min').fill('24'); await sp.nth(0).locator('select').selectOption('N');
+        await sp.nth(1).locator('input.deg').fill('38'); await sp.nth(1).locator('input.min').fill('36'); await sp.nth(1).locator('select').selectOption('W');
+        await sp.nth(1).locator('input.min').press('Tab'); await page.waitForTimeout(300);
+        await page.locator('[data-g="sar-pattern"]').selectOption('PS');
+        await page.locator('[data-g="sar-ships"]').fill('3'); await page.locator('[data-g="sar-ships"]').press('Tab'); await page.waitForTimeout(300);
+        ok((await page.locator('[data-g="sar-unit"]').count()) === 3 && (await page.locator('[data-g="sar-table"] tbody tr').count()) >= 3, 'SAR on the phone: 3 ships, the table of legs');
+        await page.locator('[data-g="sar-result"]').scrollIntoViewIfNeeded(); await page.waitForTimeout(150);
+        await shot('p09d-sar-result'); await noSideScroll('SAR with 3 ships'); await scan('SAR with 3 ships');
+        await page.locator('[data-g="sar-name"]').nth(1).fill('MV Nordic Spirit'); await page.locator('[data-g="sar-name"]').nth(1).press('Tab'); await page.waitForTimeout(250);
+        const rowsOk = await page.locator('[data-g="sar-result"] .sar-nm').evaluateAll(rs => rs.every(r => r.getBoundingClientRect().right <= window.innerWidth + 1 && [...r.querySelectorAll('input,select,button')].every(e => e.getBoundingClientRect().height >= 38 && e.getBoundingClientRect().right <= window.innerWidth + 1)));
+        ok(rowsOk && (await page.locator('[data-g="sar-save-unit"]').count()) === 3, 'SAR on the phone: name, call sign, file choice and Save route fit, 38 px targets');
+        await page.locator('[data-g="sar-names"], [data-g="sar-result"] .sar-names').first().scrollIntoViewIfNeeded(); await page.waitForTimeout(150);
+        await shot('p09e-sar-names'); await noSideScroll('SAR names and files');
+        await page.locator('[data-g="sar-pattern"]').selectOption('SS'); await page.waitForTimeout(200);
+    }
     await nav('Settings'); await page.waitForTimeout(200); await shot('p10-settings'); await noSideScroll('Settings'); await scan('Settings');
-    ok((await page.locator('details > summary .st-title').count()) === 15 && (await page.locator('.st-search__in').count()) === 1, 'Settings on the phone: search box and all 15 groups');
+    ok((await page.locator('details > summary .st-title').count()) === 16 && (await page.locator('.st-search__in').count()) === 1, 'Settings on the phone: search box and all 16 groups');
     await page.locator('details summary', { hasText: 'Ship particulars' }).click();
     await page.waitForTimeout(200); await shot('p11-ship'); await noSideScroll('Settings → Ship particulars');
     // every settings group open: no sideways scrolling, touch targets, 16 px boxes; then the way out of this long list
@@ -435,6 +466,13 @@ async function runSideways(browser, W, H, out) {
     const errors = [];
     page.on('pageerror', e => errors.push(String(e)));
     await page.route(/open-meteo\.com|openseamap|gebco/, r => r.fulfill({ status: 200, body: '{}' }));
+    // the plugin's data files (public code page on GitHub) from this folder: the test computer cannot reach GitHub's raw files
+    await page.route(/raw\.githubusercontent\.com\/.*\/data\//, route => {
+        const dataDir = path.join(__dirname, '..', 'data');
+        const f = path.join(dataDir, route.request().url().split('/data/')[1]);
+        if (!f.startsWith(dataDir) || !require('fs').existsSync(f)) return route.fulfill({ status: 404, headers: { 'access-control-allow-origin': '*' }, body: 'not found' });
+        return route.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: require('fs').readFileSync(f) });
+    });
     await page.goto('file://' + path.join(__dirname, 'dist/index.html'));
     await page.waitForTimeout(600);
     const shot = async name => page.screenshot({ path: `${out}/${name}.png`, fullPage: false });

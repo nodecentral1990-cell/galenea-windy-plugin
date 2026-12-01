@@ -9,7 +9,7 @@ const rep = (re, to) => {
     s = s.replace(re, to);
 };
 rep(/name: 'windy-plugin-passage-plan'/, "name: 'windy-plugin-galenea-test'");
-rep(/title: '[^']*'/, "title: 'Galenea TEST – not public'");
+rep(/title: '[^']*'/, "title: 'Passagewise TEST – not public'");
 rep(/routerPath: '[^']*'/, "routerPath: '/galenea-test'");
 rep(/private: false/, 'private: true');
 writeFileSync(p, s);

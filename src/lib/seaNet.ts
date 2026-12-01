@@ -4,7 +4,6 @@
 // positions are approximate (sea-ports list). Tested in test/seanet.test.ts.
 
 import { legGeometry, type LatLon } from './geo';
-import { PORTS_RAW } from './seaNetData';
 
 /** The packed sea-lane network (data/seanet/seanet.json): not in the plugin since 0.29.0 (Windy's upload size limit),
  *  downloaded on first use of Distances and kept in the browser (src/windy/seaNetLoad.ts) */
@@ -303,10 +302,18 @@ export function unwrapPath(path: LatLon[]): [number, number][] {
 }
 
 let portList: Port[] | null = null;
-/** The port list (about 1,600 ports; approximate positions) */
+let portsRaw: string | null = null;
+/** Give the port list (data/geo/ports.json, "code|name|lon|lat;…"; loaded by windy/geoDataLoad.ts since 0.39) */
+export function setPortsData(raw: string | null): void {
+    portsRaw = raw && raw.includes('|') ? raw : null;
+    portList = null;
+}
+export const portsReady = (): boolean => portsRaw != null;
+/** The port list (about 1,600 ports; approximate positions); empty until it is loaded */
 export function ports(): Port[] {
+    if (!portsRaw) return [];
     if (!portList)
-        portList = PORTS_RAW.split(';').map(r => {
+        portList = portsRaw.split(';').map(r => {
             const [code, name, lon, lat] = r.split('|');
             return { code, name, country: code.slice(0, 2), lat: Number(lat), lon: Number(lon) };
         });

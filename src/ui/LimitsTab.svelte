@@ -16,8 +16,8 @@
         </tr>
         <tr>
             <th>Sector</th>
-            <th>Sea m</th><th title="Swell 1 and Swell 2, each by its own direction">Swell 1 / 2 m</th><th>Wind kn</th>
-            <th>Sea m</th><th title="Swell 1 and Swell 2, each by its own direction">Swell 1 / 2 m</th><th>Wind kn</th>
+            <th title="Wind sea: Windy's wind waves">Wind sea m</th><th title="Swell 1 and Swell 2, each by its own direction">Swell 1 / 2 m</th><th>Wind kn</th>
+            <th title="Wind sea: Windy's wind waves">Wind sea m</th><th title="Swell 1 and Swell 2, each by its own direction">Swell 1 / 2 m</th><th>Wind kn</th>
         </tr>
     </thead>
     <tbody>
@@ -39,7 +39,7 @@
     <button class="pp-btn pp-btn--ghost" on:click={() => clear('alert')}>Clear alert</button>
     <button class="pp-btn pp-btn--ghost" on:click={() => clear('limit')}>Clear limit</button>
 </div>
-<div class="pp-note g-hl">By direction relative to the bow. <Hint title="Which values are checked"><p>Wind: Windy 10 m wind. Swell 1 / 2: Swell 1 and Swell 2, each by its own direction. Sea: Windy's wind waves (read along
+<div class="pp-note g-hl">By direction relative to the bow. <Hint title="Which values are checked"><p>Wind: Windy 10 m wind. Swell 1 / 2: Swell 1 and Swell 2, each by its own direction. Wind sea: Windy's wind waves (read along
     the route after the forecast), by their own direction; until read, worked out from SWH and the swells with the wind direction.
     SWH: all directions.</p></Hint></div>
 {/if}

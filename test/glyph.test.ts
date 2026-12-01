@@ -87,8 +87,8 @@ test('rings: swell 1 inside, then swell 2, sea, SWH, wind outside, even when all
 
 test('the four waves are named the same everywhere; encounter period', () => {
     const w = { hs: 3, hsDir: 0, hsPeriod: 9, seaHs: 2, seaDir: 10, seaPeriod: 6, seaWindy: true, sw1: 2, sw1Dir: 300, sw1Period: 11, sw2: 0.5, sw2Dir: 200, sw2Period: 8 } as never;
-    assert.deepEqual(wavesOf(w).map(x => x.label), ['SWH', 'Sea', 'Swell 1', 'Swell 2']);
-    assert.deepEqual(WAVE_IDS.map(id => WAVE_LABEL[id]), ['SWH', 'Sea', 'Swell 1', 'Swell 2']);
+    assert.deepEqual(wavesOf(w).map(x => x.label), ['SWH', 'Wind sea', 'Swell 1', 'Swell 2']);
+    assert.deepEqual(WAVE_IDS.map(id => WAVE_LABEL[id]), ['SWH', 'Wind sea', 'Swell 1', 'Swell 2']);
     // head sea, 15 kn, 9 s: Te = 3T² / (3T + V) = 243 / 42
     assert.ok(Math.abs((encounterOf(9, 0, 0, 15) as number) - 243 / 42) < 1e-9);
     assert.equal(encounterOf(9, 0, 0, 0), 9, 'stopped: the wave period');

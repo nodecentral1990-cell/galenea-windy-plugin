@@ -8,7 +8,7 @@
                 <th class="g" colspan={hasStops ? 6 : 5} title="SOG = SiCW − weather loss + current along the track">Ship</th>
                 <th class="g" colspan="4">Wind</th>
                 <th class="g" colspan="5" title="Significant wave height: sea and swell together, and the wave power (energy)">SWH</th>
-                <th class="g" colspan="4" title="Sea (wind waves): Windy's wind-wave layer, read along the route. Until it is read: worked out from SWH and the swells, direction from the wind, no period (shown in grey)">Sea</th>
+                <th class="g" colspan="4" title="Wind sea (Windy's wind waves): waves raised by the local wind. Until it is read: worked out from SWH and the swells, direction from the wind, no period (shown in grey)">Wind sea</th>
                 <th class="g" colspan="4" title="Main swell">Swell 1</th>
                 <th class="g" colspan="4" title="Second swell, if any">Swell 2</th>
                 {#if hasMotion}<th class="g" colspan="2" title="Roll and pitch ESTIMATE (linear method, see ⚙ Settings → Roll and pitch). Parametric roll is not predicted: see the IMO warnings">Roll / pitch (est.)</th>{/if}
@@ -23,7 +23,7 @@
                 <th class="g" title="Course over ground">Crs</th>
                 <th title="Speed in calm water used: your planned speed, or what a fixed ETA needs">SiCW</th>
                 <th title="Speed lost to weather (your allowance, or the estimate chosen in ⚙ Settings)">Wx loss</th>
-                <th title="Ocean current: speed (kn) and the direction it sets TOWARDS (downloaded with the forecast, Open-Meteo marine; Windy's currents layer where read)">Current</th>
+                <th title="Ocean current: speed (kn) and the direction it sets TOWARDS (downloaded with the forecast, Météo-France marine model; Windy's currents layer where read)">Current</th>
                 <th title="Speed over ground">SOG</th>
                 {#if hasStops}<th title="Drift while stopped: speed and direction towards (current + wind drift)">Drift</th>{/if}
                 <th class="g">kn</th><th title="Direction it comes from, °T (relative to the bow)">from</th><th>Gust</th><th>Bf</th>
@@ -43,7 +43,7 @@
             {#each rows as r}
                 {@const lv = levelsOf(r)}
                 <tr class:wp={r.atWaypoint != null} class:now={isNow(r)} class:past={r.time < Date.now() - 1800e3} class:clim={r.src?.kind === 'climate'} on:click={() => onRowClick(r)}>
-                    <td class="g nowrap">{fmtTime(r.time).slice(0, 6)}{#if r.src}<span class="srcmk" class:om={r.src.kind === 'openmeteo'} class:cl={r.src.kind === 'climate'} title={r.src.label}>{r.src.kind === 'openmeteo' ? 'OM' : r.src.kind === 'climate' ? 'C' : 'E'}</span>{:else if r.wx?.wavesOM}<span class="srcmk om" title="Waves (SWH, swell 1, swell 2) from Open-Meteo marine: Windy's wave forecast had none here at this time. Wind and the rest from Windy.">OM</span>{/if}</td>
+                    <td class="g nowrap">{fmtTime(r.time).slice(0, 6)}{#if r.src}<span class="srcmk" class:om={r.src.kind === 'openmeteo'} class:cl={r.src.kind === 'climate'} title={r.src.label}>{r.src.kind === 'openmeteo' ? 'OM' : r.src.kind === 'climate' ? 'C' : 'E'}</span>{:else if r.wx?.wavesOM}<span class="srcmk om" title="Waves (SWH, swell 1, swell 2) from the Météo-France marine model: Windy's wave forecast had none here at this time. Wind and the rest from Windy.">OM</span>{/if}</td>
                     <td class="mono">{fmtTime(r.time).slice(7)}</td>
                     <td>{#if r.atWaypoint != null}<b>WP{r.atWaypoint + 1}</b>{/if}</td>
                     <td class="g mono">{fmtLat(r.pos.lat, 1)}</td>

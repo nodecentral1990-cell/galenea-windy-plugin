@@ -15,7 +15,7 @@
             <th class="g">Air °C</th>
             <th title="Feels like: wind chill when cold and windy, heat index when hot and humid">Feels</th>
             <th class="g">Sea °C</th>
-            <th class="g" title="Current speed and where it sets (Open-Meteo marine model)">Current kn</th>
+            <th class="g" title="Current speed and where it sets (Météo-France marine model)">Current kn</th>
             <th class="g">Rain mm</th>
             <th class="g" title="Model sea level, m above mean sea level (not chart datum). HW / LW = high / low water in that hour">Tide m</th>
         </tr>
@@ -59,7 +59,7 @@
 
     const WAVES = [
         { id: 'swh', label: 'SWH' },
-        { id: 'sea', label: 'Sea' },
+        { id: 'sea', label: 'Wind sea' },
         { id: 'sw1', label: 'Swell 1' },
         { id: 'sw2', label: 'Swell 2' },
     ];

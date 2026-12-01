@@ -3,7 +3,7 @@
      One diagram: danger sectors, sea / swell flags, wind barb, current and the ship (RiskPolar). -->
 <div class="sb pp" use:toBody data-g-dim={$panelDim ? '' : null} style="left:{x}px;top:{y}px;width:{w}px;{boxH != null && !small ? `height:${boxH}px;` : ''}">
     <div class="sb__head" on:pointerdown={dragStart} title="Drag to move; drag the right or bottom edge to resize">
-        <b class="sb__name">{routeName || 'Galenea'}</b>
+        <b class="sb__name">{routeName || 'Passagewise'}</b>
         <Hint title="Ship window" size={14}>
             <p><b>From</b> = where it comes from, °T (relative to the bow in brackets). <b>Te</b> = encounter period at the course and the speed through the water. Flags and barb point in from where they come; orange dashed: where the current <b>sets</b>.</p>
             <p>Windy's <b>← / →</b> keys step the forecast time; the ship and weather move with it. Drag the title bar to move, the right or bottom edge (or the corner) to resize.</p>
@@ -40,7 +40,7 @@
                             <td>{fmtTe(encounterOf(wv.period, wv.dir, pos.course, stw))}</td>
                         </tr>
                     {/each}
-                    {#if wx.seaWindy === false || wx.seaWindy == null}<tr class="est"><td /><td colspan="5" class="wrap">Sea worked out from SWH (not read from Windy yet: Weather → Read sea)</td></tr>{/if}
+                    {#if wx.seaWindy === false || wx.seaWindy == null}<tr class="est"><td /><td colspan="5" class="wrap">Wind sea worked out from SWH (not read yet: Weather → Read sea)</td></tr>{/if}
                     <tr><td><i style="background:#151515;border-color:#aaa" /></td><td>Wind</td><td><b>{f0(wx.windKn)} kn</b></td><td>{wx.gustKn != null ? `gust ${f0(wx.gustKn)}` : ''}</td><td>{deg(wx.windDir)}{wx.windDir != null ? ` (${relFrom(wx.windDir, pos.course).toFixed(0)})` : ''}</td><td /></tr>
                     <tr><td /><td>Wave power</td><td colspan="2"><b class="pw pw{band(wx.powerKw)}">{f0(wx.powerKw)}{wx.powerCalc ? '*' : ''} kW/m</b></td><td colspan="2">{bandText(wx.powerKw)}</td></tr>
                     {#if icing && icing.cls !== 'none'}<tr class="ice"><td /><td>Icing</td><td colspan="2"><b>{icing.cls}</b></td><td colspan="2">spray · air {f0(wx.airTempC)} °C, sea {f0(wx.seaTempC)} °C</td></tr>{/if}

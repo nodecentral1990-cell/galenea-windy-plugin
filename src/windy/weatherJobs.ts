@@ -44,7 +44,7 @@ export function showPressureLines(): void {
 export const PAUSED =
     "Paused: this Windy tab is hidden or the window is minimised. Browsers stop drawing hidden pages, and currents / visibility can only be read from Windy's drawn map. It carries on by itself, from where it stopped, as soon as this tab is on screen again. Keep it visible while it reads (not minimised; a window completely covered by others can count as hidden too).";
 
-export const KIND_LABEL: Record<SweepKind, string> = { currents: 'Ocean currents', visibility: 'Visibility', wind100: '100 m wind', sea: 'Sea (wind waves)' };
+export const KIND_LABEL: Record<SweepKind, string> = { currents: 'Ocean currents', visibility: 'Visibility', wind100: '100 m wind', sea: 'Wind sea (wind waves)' };
 
 freeForecast.subscribe(setFreeFill);
 
@@ -195,7 +195,7 @@ export async function refreshWeather(opts: { fresh?: boolean; title?: string; qu
     const auto = get(wxAuto);
     // app: no Windy map to read (sea, currents and visibility come with the Open-Meteo download)
     const layers = auto.readMap && !quiet && !IS_APP;
-    const steps = [(IS_APP ? 'Forecast (Open-Meteo: ECMWF IFS, waves, sea, currents, visibility)' : 'Forecast (Windy ECMWF + waves)' + (auto.extras ? ', sea, currents, visibility (Open-Meteo)' : '')), ...(layers ? [KIND_LABEL.sea, KIND_LABEL.currents, KIND_LABEL.visibility] : [])];
+    const steps = [(IS_APP ? 'Forecast (Open-Meteo: ECMWF IFS, waves, sea, currents, visibility)' : 'Forecast (Windy ECMWF + waves)' + (auto.extras ? ', wind sea, currents, visibility' : '')), ...(layers ? [KIND_LABEL.sea, KIND_LABEL.currents, KIND_LABEL.visibility] : [])];
     if (!quiet) workStart(opts.title ?? 'Getting the weather along the route', steps, sig);
     const t0 = Date.now();
     try {
@@ -262,9 +262,9 @@ export async function refreshWeather(opts: { fresh?: boolean; title?: string; qu
                 ? `Stopped: ${ok.length} points fetched.`
                 : opts.only
                   ? opts.retryWaves
-                      ? `Updated at ${hm} UTC: ${WHO}'s waves asked for again at ${ok.length} point${ok.length === 1 ? '' : 's'}${noWaves ? `, still missing at ${noWaves} (waves from the next point or Open-Meteo there)` : ', all there now'}.`
+                      ? `Updated at ${hm} UTC: ${WHO}'s waves asked for again at ${ok.length} point${ok.length === 1 ? '' : 's'}${noWaves ? `, still missing at ${noWaves} (waves from the next point or the backup wave forecast there)` : ', all there now'}.`
                       : `Updated at ${hm} UTC: ${ok.length} new forecast point${ok.length === 1 ? '' : 's'} for the changed part of the route; the rest from the forecast already downloaded.${failed ? ` ${failed} failed.` : ''}`
-                  : `${quiet ? 'Updated by itself' : 'Done'} at ${hm} UTC: ${ok.length} forecast points along the route${all.length > pts.length ? ` (+ ${all.length - pts.length} from the area)` : ''}${failed ? `, ${failed} failed` : ''}.`) + (noWaves && !opts.retryWaves ? ` ${WHO}'s waves missing at ${noWaves} point${noWaves === 1 ? '' : 's'}: asked for again in a minute or two; meanwhile from the next point or Open-Meteo.` : ''));
+                  : `${quiet ? 'Updated by itself' : 'Done'} at ${hm} UTC: ${ok.length} forecast points along the route${all.length > pts.length ? ` (+ ${all.length - pts.length} from the area)` : ''}${failed ? `, ${failed} failed` : ''}.`) + (noWaves && !opts.retryWaves ? ` ${WHO}'s waves missing at ${noWaves} point${noWaves === 1 ? '' : 's'}: asked for again in a minute or two; meanwhile from the next point or the backup wave forecast.` : ''));
         const off = offlineNote();
         if (off) {
             usedKept = true;

@@ -63,10 +63,10 @@ export const GRAPH_SERIES: GraphSeries[] = [
     { id: 'hsDir', label: 'SWH direction (from)', unit: '°', group: 'SWH', dots: true, get: r => v(r.wx?.hsDir) },
     { id: 'hsTe', label: 'SWH encounter period', unit: 's', group: 'SWH', get: r => te(r, r.wx?.hsPeriod, r.wx?.hsDir) },
     { id: 'power_w', label: 'Wave power', unit: 'kW/m', group: 'SWH', get: r => v(r.wx?.powerKw) },
-    { id: 'seaHs', label: 'Sea height', unit: 'm', group: 'Sea', get: r => v(r.wx?.seaHs) },
-    { id: 'seaPer', label: 'Sea period', unit: 's', group: 'Sea', get: r => (r.wx?.seaWindy ? v(r.wx.seaPeriod) : null) },
-    { id: 'seaDir', label: 'Sea direction (from)', unit: '°', group: 'Sea', dots: true, get: r => (r.wx ? v(seaDirOf(r.wx)) : null) },
-    { id: 'seaTe', label: 'Sea encounter period', unit: 's', group: 'Sea', get: r => (r.wx?.seaWindy ? te(r, r.wx.seaPeriod, seaDirOf(r.wx)) : null) },
+    { id: 'seaHs', label: 'Wind sea height', unit: 'm', group: 'Wind sea (wind waves)', get: r => v(r.wx?.seaHs) },
+    { id: 'seaPer', label: 'Wind sea period', unit: 's', group: 'Wind sea (wind waves)', get: r => (r.wx?.seaWindy ? v(r.wx.seaPeriod) : null) },
+    { id: 'seaDir', label: 'Wind sea direction (from)', unit: '°', group: 'Wind sea (wind waves)', dots: true, get: r => (r.wx ? v(seaDirOf(r.wx)) : null) },
+    { id: 'seaTe', label: 'Wind sea encounter period', unit: 's', group: 'Wind sea (wind waves)', get: r => (r.wx?.seaWindy ? te(r, r.wx.seaPeriod, seaDirOf(r.wx)) : null) },
     { id: 'sw1', label: 'Swell 1 height', unit: 'm', group: 'Swell 1', get: r => v(r.wx?.sw1) },
     { id: 'sw1Per', label: 'Swell 1 period', unit: 's', group: 'Swell 1', get: r => v(r.wx?.sw1Period) },
     { id: 'sw1Dir', label: 'Swell 1 direction (from)', unit: '°', group: 'Swell 1', dots: true, get: r => v(r.wx?.sw1Dir) },
@@ -155,5 +155,23 @@ export function niceTicks(lo: number, hi: number, n = 4): number[] {
     const step = [1, 2, 2.5, 5, 10].map(m => m * mag).find(s => s >= raw) ?? raw;
     const out: number[] = [];
     for (let t = Math.ceil(lo / step) * step; t <= hi + 1e-9; t += step) out.push(Math.round(t / step) * step);
+    return out;
+}
+
+/**
+ * Where the ocean current forecast and the weather forecast end along the plan (owner, 2026-11-26: idefix37's SOG went
+ * flat after a few days because the current forecast ends at about 8-10 days). Only marks that matter: the current end
+ * when later moving rows have no current, the forecast end when the climate (C) takes over.
+ */
+export function forecastEnds(rows: WxRow[]): { t: number; kind: 'current' | 'forecast' }[] {
+    const out: { t: number; kind: 'current' | 'forecast' }[] = [];
+    const moving = rows.filter(r => r.wx && !r.stopped);
+    if (!moving.length) return out;
+    const climAt = moving.find(r => r.wx?.clim)?.time ?? null;
+    let lastCur: number | null = null;
+    for (const r of moving) if (r.wx?.currentKn != null && !r.wx.clim) lastCur = r.time;
+    const later = lastCur != null && moving.some(r => r.time > (lastCur as number) && (r.wx?.clim || r.wx?.currentKn == null));
+    if (lastCur != null && later) out.push({ t: lastCur, kind: 'current' });
+    if (climAt != null && climAt > rows[0].time) out.push({ t: climAt, kind: 'forecast' });
     return out;
 }

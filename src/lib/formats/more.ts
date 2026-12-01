@@ -21,7 +21,7 @@ export function writeKml(route: Route): string {
     return `<?xml version="1.0" encoding="UTF-8"?>
 <kml xmlns="http://www.opengis.net/kml/2.2"><Document>
   <name>${esc(route.name)}</name>
-  <description>Galenea (Windy plugin): planning aid only, not for navigation.</description>
+  <description>Passagewise (Windy plugin): planning aid only, not for navigation.</description>
   <Style id="route"><LineStyle><color>ff2ec8d8</color><width>3</width></LineStyle></Style>
   <Placemark><name>${esc(route.name)}</name><styleUrl>#route</styleUrl>
     <LineString><tessellate>1</tessellate><coordinates>

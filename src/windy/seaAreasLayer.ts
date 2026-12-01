@@ -7,7 +7,8 @@
 //   imo.json        IMO areas, from the official IMO texts (windy/tools/sea-areas/build_areas.py)
 //   zones/...       lines at 3 / 50 / 200 nm from land and the 12 nm / 24 nm / EEZ limits, in 10° tiles
 //                   (windy/tools/make-sea-zones.py; see windy/notes/sea-zones-data.md)
-// Only the map building blocks proven in Windy are used (L.polyline, L.marker + L.divIcon); every call is guarded.
+//   imo-fill.json   the water inside each IMO area, for the light shade (windy/tools/sea-areas/build_fills.py)
+// Only the map building blocks proven in Windy are used (L.polyline, L.polygon, L.marker + L.divIcon); every call is guarded.
 
 import { map } from '@windy/map';
 import { get, writable } from 'svelte/store';
@@ -15,67 +16,54 @@ import { get, writable } from 'svelte/store';
 import { logEvent } from '../lib/activityLog';
 import { IS_APP } from '../lib/appMode';
 import { idbGet, idbSet } from '../lib/idbCache';
+import {
+    AREA_STYLE,
+    CASING,
+    FILL_OPACITY,
+    ZONE_KINDS,
+    ZONE_LABEL,
+    ZONE_MIN_ZOOM,
+    ZONE_STYLE,
+    shadeOrder,
+    unpack,
+    type FillData,
+    type ImoArea,
+    type Style,
+    type ZoneKind,
+} from '../lib/seaAreaStyle';
 import { seaAreaLayers, type SeaAreaLayers } from '../state';
 
+export {
+    AREA_STYLE,
+    CASING,
+    FILL_OPACITY,
+    ZONE_KINDS,
+    ZONE_LABEL,
+    ZONE_MIN_ZOOM,
+    ZONE_STYLE,
+    unpack,
+    type ImoArea,
+};
+
 /** Where the data lives (the public code page; raw.githubusercontent.com allows the browser to read it) */
-export const SEA_AREAS_WEB = 'https://raw.githubusercontent.com/nodecentral1990-cell/galenea-windy-plugin/main/data/seaareas/';
+export const SEA_AREAS_WEB =
+    'https://raw.githubusercontent.com/nodecentral1990-cell/galenea-windy-plugin/main/data/seaareas/';
 /** In the Galenea app the same files are inside the app (copied at build time, galenea-app/scripts/copy-data.mjs): no internet needed */
 export const SEA_AREAS_BASE = IS_APP ? 'data/seaareas/' : SEA_AREAS_WEB;
 const KEEP_MS = 30 * 86400e3;
 
-export interface ImoArea {
-    id: string;
-    name: string;
-    /** eca, a1 (Annex I), a2, a4, a5 */
-    g: 'eca' | 'a1' | 'a2' | 'a4' | 'a5';
-    /** flat [lat, lon, lat, lon, ...] */
-    lines: number[][];
-    label: [number, number][];
-    note: string;
-    src: string;
-    sox?: number;
-    nox?: number;
-    future?: number;
-}
 interface ImoData {
     v: number;
     areas: ImoArea[];
 }
-type ZoneKind = 'nm3' | 'ts12' | 'cz24' | 'nm50' | 'nm200' | 'eez';
 interface ZoneIndex {
     v: number;
     made?: string;
-    kinds: Partial<Record<ZoneKind, { tiles: string[]; source?: string; licence?: string; note?: string }>>;
+    kinds: Partial<
+        Record<ZoneKind, { tiles: string[]; source?: string; licence?: string; note?: string }>
+    >;
 }
 
-export const ZONE_KINDS: ZoneKind[] = ['nm3', 'ts12', 'cz24', 'nm50', 'nm200', 'eez'];
-/** Zoom from which each line is drawn (finer lines only when zoomed in) */
-export const ZONE_MIN_ZOOM: Record<ZoneKind, number> = { nm3: 6, ts12: 5, cz24: 5, nm50: 4, nm200: 3, eez: 3 };
-export const ZONE_LABEL: Record<ZoneKind, string> = {
-    nm3: '3 nm from land',
-    ts12: '12 nm: territorial sea limit',
-    cz24: '24 nm: contiguous zone limit',
-    nm50: '50 nm from land',
-    nm200: '200 nm from land',
-    eez: 'EEZ limits (200 nm or agreed boundaries)',
-};
-
-type Style = { color: string; weight: number; dashArray?: string; opacity: number };
-export const AREA_STYLE: Record<ImoArea['g'], Style> = {
-    eca: { color: '#d21fd2', weight: 2.5, opacity: 0.95 },
-    a1: { color: '#2f6dff', weight: 2, dashArray: '10 4', opacity: 0.95 },
-    a2: { color: '#00a3a3', weight: 2, dashArray: '2 5 8 5', opacity: 0.95 },
-    a4: { color: '#a0632b', weight: 2, dashArray: '6 3', opacity: 0.95 },
-    a5: { color: '#22b14c', weight: 2, dashArray: '4 4', opacity: 0.95 },
-};
-export const ZONE_STYLE: Record<ZoneKind, Style> = {
-    nm3: { color: '#ffffff', weight: 1, dashArray: '1 4', opacity: 0.85 },
-    ts12: { color: '#ffffff', weight: 1.5, opacity: 0.9 },
-    cz24: { color: '#bfe3ff', weight: 1.2, dashArray: '6 4', opacity: 0.9 },
-    nm50: { color: '#7fd0ff', weight: 1.3, dashArray: '3 3', opacity: 0.9 },
-    nm200: { color: '#4fa0ff', weight: 1.5, dashArray: '10 6', opacity: 0.9 },
-    eez: { color: '#e0b0ff', weight: 1.5, dashArray: '12 4 2 4', opacity: 0.9 },
-};
 const FUTURE_DASH = '8 6';
 
 /** Status line for the settings (what is drawn, what failed, zoom in to see …) */
@@ -85,6 +73,7 @@ export const imoAreas = writable<ImoArea[]>([]);
 
 type Lyr = { remove(): unknown };
 let areaLayers: Lyr[] = [];
+let fillLayers: Lyr[] = [];
 let zoneLayers: Lyr[] = [];
 const clear = (l: Lyr[]) => {
     for (const x of l)
@@ -95,7 +84,11 @@ const clear = (l: Lyr[]) => {
         }
     return [] as Lyr[];
 };
-const esc = (s: string) => s.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c] as string);
+const esc = (s: string) =>
+    s.replace(
+        /[&<>"]/g,
+        c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c] as string,
+    );
 
 /** JSON from the data folder: kept copy first (fresh if under 30 days old; any age if the download fails) */
 async function getData<T>(path: string): Promise<T | null> {
@@ -138,6 +131,21 @@ function loadImo(): Promise<ImoData | null> {
     return imoP;
 }
 
+let fills: FillData | null = null;
+let fillsP: Promise<FillData | null> | null = null;
+let fillNote = '';
+function loadFills(): Promise<FillData | null> {
+    if (fills) return Promise.resolve(fills);
+    if (!fillsP)
+        fillsP = getData<FillData>('imo-fill.json')
+            .then(d => (fills = d))
+            .catch(e => {
+                fillsP = null;
+                throw e;
+            });
+    return fillsP;
+}
+
 let zIndex: ZoneIndex | null = null;
 let zIndexP: Promise<ZoneIndex | null> | null = null;
 function loadIndex(): Promise<ZoneIndex | null> {
@@ -162,19 +170,6 @@ function loadTile(kind: ZoneKind, tile: string): Promise<number[][] | null> {
     }
     return p;
 }
-/** First point in 0.001°, the rest as steps in 0.001° → flat [lat, lon, …] in degrees */
-export function unpack(l: number[]): number[] {
-    const out: number[] = [];
-    let la = 0;
-    let lo = 0;
-    for (let i = 0; i + 1 < l.length; i += 2) {
-        la += l[i];
-        lo += l[i + 1];
-        out.push(la / 1000, lo / 1000);
-    }
-    return out;
-}
-
 /** Which IMO areas the switches ask for */
 export function areaWanted(a: ImoArea, s: SeaAreaLayers): boolean {
     if (a.g === 'eca') return ((s.sox && !!a.sox) || (s.nox && !!a.nox)) && (!a.future || s.future);
@@ -213,12 +208,24 @@ function drawAreas(s: SeaAreaLayers): void {
     const order: ImoArea['g'][] = ['a5', 'a4', 'a2', 'a1', 'eca'];
     for (const g of order)
         for (const a of shown.filter(x => x.g === g)) {
-            const st = AREA_STYLE[a.g];
+            const st = { ...AREA_STYLE[a.g], ...(a.future ? { dashArray: FUTURE_DASH } : {}) };
             for (const flat of a.lines)
-                for (const part of splitDateLine(pairs(flat)))
+                for (const part of splitDateLine(pairs(flat))) {
                     areaLayers.push(
-                        L.polyline(part, { ...st, ...(a.future ? { dashArray: FUTURE_DASH } : {}), interactive: false, className: `pp-sea pp-sea--${a.g}` }).addTo(map),
+                        L.polyline(part, {
+                            ...casing(st),
+                            interactive: false,
+                            className: 'pp-sea-case',
+                        }).addTo(map),
                     );
+                    areaLayers.push(
+                        L.polyline(part, {
+                            ...st,
+                            interactive: false,
+                            className: `pp-sea pp-sea--${a.g}`,
+                        }).addTo(map),
+                    );
+                }
             if (!s.labels || z < 3) continue;
             for (const [la, lo] of a.label) {
                 if (!b.contains([la, lo])) continue;
@@ -230,7 +237,12 @@ function drawAreas(s: SeaAreaLayers): void {
                 }
                 const w = 10 + a.name.length * 6;
                 const box = { x0: xy.x - w / 2, y0: xy.y - 9, x1: xy.x + w / 2, y1: xy.y + 9 };
-                if (taken.some(t => box.x0 < t.x1 && box.x1 > t.x0 && box.y0 < t.y1 && box.y1 > t.y0)) continue;
+                if (
+                    taken.some(
+                        t => box.x0 < t.x1 && box.x1 > t.x0 && box.y0 < t.y1 && box.y1 > t.y0,
+                    )
+                )
+                    continue;
                 taken.push(box);
                 const icon = L.divIcon({
                     className: 'pp-sea-icon',
@@ -238,8 +250,74 @@ function drawAreas(s: SeaAreaLayers): void {
                     iconSize: [0, 0],
                     iconAnchor: [0, 0],
                 });
-                areaLayers.push(L.marker([la, lo], { icon, interactive: false, keyboard: false }).addTo(map));
+                areaLayers.push(
+                    L.marker([la, lo], { icon, interactive: false, keyboard: false }).addTo(map),
+                );
             }
+        }
+}
+
+const casing = (st: Style): Style => ({
+    color: CASING.color,
+    weight: st.weight + CASING.extra,
+    opacity: CASING.opacity,
+    dashArray: st.dashArray,
+});
+
+let fillKey = '';
+function drawFills(s: SeaAreaLayers): void {
+    // the shades do not change when the map moves (Leaflet redraws them): made again only when the switches change
+    const key = JSON.stringify([
+        s.sox,
+        s.nox,
+        s.future,
+        s.a1,
+        s.a2,
+        s.a4,
+        s.a5,
+        s.shade,
+        s.shadeStrength,
+        !!fills,
+    ]);
+    if (key === fillKey && fillLayers.length) return;
+    fillKey = key;
+    fillLayers = clear(fillLayers);
+    if (!imo || !fills || !s.shade) return;
+    const order = shadeOrder(
+        imo.areas.filter(a => areaWanted(a, s)),
+        fills,
+    );
+    const op = FILL_OPACITY[s.shadeStrength] ?? FILL_OPACITY.light;
+    const made: { bringToBack?: () => unknown }[] = [];
+    for (const o of order)
+        for (const rings of o.polys) {
+            const ll = rings.map(r => pairs(unpack(r)));
+            const pg = L.polygon(ll, {
+                stroke: false,
+                fill: true,
+                fillColor: AREA_STYLE[o.g].color,
+                fillOpacity: o.future ? op / 2 : op,
+                interactive: false,
+                className: `pp-sea-fill pp-sea-fill--${o.g} pp-sf-${o.id}`,
+            }).addTo(map);
+            fillLayers.push(pg);
+            made.push(pg);
+        }
+    // under every line and under the route (the last made first, so the widest ends at the very back)
+    for (let i = made.length - 1; i >= 0; i--)
+        try {
+            made[i].bringToBack?.();
+        } catch {
+            /* the map engine has no ordering: drawn in the order made (widest first) */
+        }
+}
+/** The IMO lines over the distance lines (those are drawn later, when their map pieces arrive) */
+function raiseAreaLines(): void {
+    for (const l of areaLayers)
+        try {
+            (l as { bringToFront?: () => unknown }).bringToFront?.();
+        } catch {
+            /* no ordering */
         }
 }
 
@@ -274,14 +352,25 @@ async function drawZones(s: SeaAreaLayers): Promise<void> {
         }
         const have = new Set(list);
         for (let la = s0; la <= n0; la += 10)
-            for (let lo = Math.floor(west / 10) * 10; lo < east && lo < Math.floor(west / 10) * 10 + 360; lo += 10) {
+            for (
+                let lo = Math.floor(west / 10) * 10;
+                lo < east && lo < Math.floor(west / 10) * 10 + 360;
+                lo += 10
+            ) {
                 const lw = ((((lo + 180) % 360) + 360) % 360) - 180;
                 const t = `${la}_${lw}`;
                 if (have.has(t)) wanted.push({ kind, tile: t });
             }
     }
     if (wanted.length > 60) wanted.length = 60;
-    const got = await Promise.all(wanted.map(w => loadTile(w.kind, w.tile).then(l => ({ ...w, l }), () => ({ ...w, l: null }))));
+    const got = await Promise.all(
+        wanted.map(w =>
+            loadTile(w.kind, w.tile).then(
+                l => ({ ...w, l }),
+                () => ({ ...w, l: null }),
+            ),
+        ),
+    );
     if (run !== zoneRun) return;
     zoneLayers = clear(zoneLayers);
     let failed = 0;
@@ -291,15 +380,31 @@ async function drawZones(s: SeaAreaLayers): Promise<void> {
             continue;
         }
         // shift a tile on the far side of 180° next to the view
-        const shift = Math.round((map.getCenter().lng - (Number(g.tile.split('_')[1]) + 5)) / 360) * 360;
+        const shift =
+            Math.round((map.getCenter().lng - (Number(g.tile.split('_')[1]) + 5)) / 360) * 360;
         for (const flat of g.l) {
             const ll = pairs(flat).map(([la, lo]) => [la, lo + shift] as [number, number]);
-            zoneLayers.push(L.polyline(ll, { ...ZONE_STYLE[g.kind], interactive: false, className: `pp-zone pp-zone--${g.kind}` }).addTo(map));
+            zoneLayers.push(
+                L.polyline(ll, {
+                    ...casing(ZONE_STYLE[g.kind]),
+                    interactive: false,
+                    className: 'pp-zone-case',
+                }).addTo(map),
+            );
+            zoneLayers.push(
+                L.polyline(ll, {
+                    ...ZONE_STYLE[g.kind],
+                    interactive: false,
+                    className: `pp-zone pp-zone--${g.kind}`,
+                }).addTo(map),
+            );
         }
     }
+    raiseAreaLines();
     const notes: string[] = [];
     if (tooFar.length) notes.push(`zoom in to see: ${tooFar.map(k => ZONE_LABEL[k]).join(', ')}`);
-    if (missing.length) notes.push(`not available yet: ${missing.map(k => ZONE_LABEL[k]).join(', ')}`);
+    if (missing.length)
+        notes.push(`not available yet: ${missing.map(k => ZONE_LABEL[k]).join(', ')}`);
     if (failed) notes.push(`${failed} map piece(s) could not be ${IS_APP ? 'read' : 'downloaded'}`);
     zoneNote = notes.join('; ');
     report(s);
@@ -309,7 +414,9 @@ let zoneNote = '';
 function report(s: SeaAreaLayers): void {
     const n = imo ? imo.areas.filter(a => areaWanted(a, s)).length : 0;
     const parts: string[] = [];
-    if (anyArea(s)) parts.push(imo ? `${n} IMO area${n === 1 ? '' : 's'} on the map` : 'IMO areas: loading…');
+    if (anyArea(s))
+        parts.push(imo ? `${n} IMO area${n === 1 ? '' : 's'} on the map` : 'IMO areas: loading…');
+    if (fillNote && anyArea(s) && s.shade) parts.push(fillNote);
     if (zoneNote) parts.push(zoneNote);
     seaAreaStatus.set(parts.join(' · '));
 }
@@ -319,19 +426,35 @@ async function redraw(): Promise<void> {
     try {
         if (anyArea(s)) {
             await loadImo();
+            if (s.shade)
+                await loadFills().then(
+                    () => (fillNote = ''),
+                    () => (fillNote = 'no shading yet'),
+                );
+            drawFills(s);
             drawAreas(s);
-        } else areaLayers = clear(areaLayers);
+        } else {
+            areaLayers = clear(areaLayers);
+            fillLayers = clear(fillLayers);
+        }
         report(s);
     } catch (e) {
         areaLayers = clear(areaLayers);
-        seaAreaStatus.set(IS_APP ? `IMO areas could not be read (${(e as Error).message}).` : `IMO areas could not be downloaded (${(e as Error).message}). They need internet once; afterwards they are kept in this browser.`);
+        fillLayers = clear(fillLayers);
+        seaAreaStatus.set(
+            IS_APP
+                ? `IMO areas could not be read (${(e as Error).message}).`
+                : `IMO areas could not be downloaded (${(e as Error).message}). They need internet once; afterwards they are kept in this browser.`,
+        );
         logEvent('error', `Sea areas: ${(e as Error).message}`);
     }
     try {
         await drawZones(s);
     } catch (e) {
         zoneLayers = clear(zoneLayers);
-        seaAreaStatus.set(`Distance lines could not be ${IS_APP ? 'read' : 'downloaded'} (${(e as Error).message}).`);
+        seaAreaStatus.set(
+            `Distance lines could not be ${IS_APP ? 'read' : 'downloaded'} (${(e as Error).message}).`,
+        );
         logEvent('error', `Sea zones: ${(e as Error).message}`);
     }
 }
@@ -355,6 +478,7 @@ export function stopSeaAreas(): void {
     map.off('moveend', onMove);
     if (timer) clearTimeout(timer);
     areaLayers = clear(areaLayers);
+    fillLayers = clear(fillLayers);
     zoneLayers = clear(zoneLayers);
     zoneRun++;
 }

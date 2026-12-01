@@ -61,8 +61,12 @@
 </div>
 <div class="gs-toggles">
     <label class="gs-switch switch"><input type="checkbox" bind:checked={$driftSettings.learn} /><span class="gs-knob" />Learn from my position updates (speed and direction; newer updates count more)</label>
+    <label class="gs-switch switch" data-g="drift-wave-switch"><input type="checkbox" bind:checked={$driftSettings.waveDrift} /><span class="gs-knob" />Wave drift: the waves (wind sea and swells) push the ship the way they go (estimate)</label>
 </div>
 <p class="pp-note">Wind drift: {p.leewayPct.toFixed(1)} % of the wind speed ({p.leewayHow}). Change it in Ship particulars (leeway, windage height).</p>
+<p class="pp-note">
+    Wave drift: {p.waveHow}. Largest in short, steep waves on the beam and for a deep-draft ship; long swell mostly passes under.{$vessel.leewayPct != null ? ' Your own leeway figure may already include the waves if it was measured at sea: then switch wave drift off.' : ''}
+</p>
 
 <script lang="ts">
     import Hint from '../base/Hint.svelte';

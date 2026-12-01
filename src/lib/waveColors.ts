@@ -36,7 +36,7 @@ export interface WaveColorSettings {
 export type WaveLine = 'hs' | 'sea' | 'swell1' | 'swell2';
 export const WAVE_LINES: { id: WaveLine; label: string; overlay: string; color: string; minOf: WaveLayer }[] = [
     { id: 'hs', label: 'SWH (waves)', overlay: 'waves', color: '#111111', minOf: 'hs' },
-    { id: 'sea', label: 'Sea (wind waves)', overlay: 'wwaves', color: '#0d47a1', minOf: 'sea' },
+    { id: 'sea', label: 'Wind sea (wind waves)', overlay: 'wwaves', color: '#0d47a1', minOf: 'sea' },
     { id: 'swell1', label: 'Swell 1', overlay: 'swell1', color: '#1b5e20', minOf: 'swell' },
     { id: 'swell2', label: 'Swell 2', overlay: 'swell2', color: '#6d4c41', minOf: 'swell' },
 ];

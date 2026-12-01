@@ -18,6 +18,8 @@ export interface GraphState {
     hidden: string[][];
     /** Graphs switched off (their list box kept) */
     off: boolean[];
+    /** Dashed marks where the current forecast and the weather forecast end (owner, 2026-11-26: switch on / off) */
+    marks: boolean;
 }
 
 const KEY = 'windy-plugin-passage-plan:graphs';
@@ -31,6 +33,7 @@ export const defaultGraphState = (): GraphState => ({
     slots: [['sog', 'sicw'], ['windKn', 'hs', 'seaHs', 'sw1', 'sw2'], []],
     hidden: [[], [], []],
     off: [false, false, false],
+    marks: true,
 });
 
 function load(): GraphState {
@@ -42,7 +45,7 @@ function load(): GraphState {
         const strs = (a: unknown) => (Array.isArray(a) ? a.filter((x: unknown) => typeof x === 'string') : []);
         const hidden = [0, 1, 2].map(i => strs(Array.isArray(s.hidden) ? s.hidden[i] : null));
         const off = [0, 1, 2].map(i => (Array.isArray(s.off) ? s.off[i] === true : false));
-        return { ...d, ...s, slots, hidden, off };
+        return { ...d, ...s, slots, hidden, off, marks: s.marks !== false };
     } catch {
         return d;
     }

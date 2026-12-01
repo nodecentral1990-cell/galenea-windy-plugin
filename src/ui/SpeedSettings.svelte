@@ -70,7 +70,7 @@
         Include ocean currents
     </label>
 </div>
-<div class="pp-note g-hl">Currents come with the forecast (Open-Meteo marine model, about 8 km, updated daily); Windy's own currents map takes over where it was read. <Hint title="How currents work"><p><b>How currents work:</b> the ocean current along the route is downloaded with the forecast,
+<div class="pp-note g-hl">Currents come with the forecast (Météo-France marine model, about 8 km, updated daily); Windy's own currents map takes over where it was read. <Hint title="How currents work"><p><b>How currents work:</b> the ocean current along the route is downloaded with the forecast,
     so nothing needs pressing. If you also read Windy's currents layer (Weather → Read currents, optional), Windy's values are used for those times.
     With <b>Include ocean currents</b> ticked (the normal setting) the speed over ground and ETA use them: SOG = speed through the water + the current along the track.
     Model currents can be wrong near coasts, in eddies and in tidal streams: check them against the ship's log and GPS. {#if currentsRead}Windy's map read: {currentsRead} times.{/if}</p></Hint></div>

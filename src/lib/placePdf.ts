@@ -33,7 +33,7 @@ const BLUE: RGB = [30, 110, 200];
 const WARN: RGB = [170, 70, 0];
 
 const WARNING = 'Planning aid only: does not replace ECDIS, official charts, official tide tables or official weather routing. Forecasts are less certain further ahead.';
-const TIDE_NOTE = "Tide: Open-Meteo marine model sea level (Météo-France, about 8 km grid), relative to MEAN SEA LEVEL, not chart datum. Open-Meteo: \"not suitable for coastal navigation and does not replace your nautical almanac\". Use official tide tables.";
+const TIDE_NOTE = "Tide: model sea level (Météo-France marine model, about 8 km grid), relative to MEAN SEA LEVEL, not chart datum. The data provider: \"not suitable for coastal navigation and does not replace your nautical almanac\". Use official tide tables.";
 
 function placeTitle(d: PlacePdfData): string {
     return d.point.name || (d.point.nearest ? `Position near ${d.point.nearest.name}` : 'Position');
@@ -65,7 +65,7 @@ function footer(pdf: Pdf, title: string): void {
     for (let i = 0; i < n; i++) {
         pdf.setPage(i);
         pdf.line(32, pdf.h - 26, pdf.w - 32, pdf.h - 26, 0.4, LINE);
-        pdf.text(32, pdf.h - 15, `${title} · Galenea Windy plugin · planning aid only`, { size: 7.5, color: GREY });
+        pdf.text(32, pdf.h - 15, `${title} · Passagewise Windy plugin · planning aid only`, { size: 7.5, color: GREY });
         pdf.text(pdf.w - 32, pdf.h - 15, `page ${i + 1} of ${n}`, { size: 7.5, color: GREY, align: 'right' });
     }
 }
@@ -160,7 +160,7 @@ export function portWeatherPdf(d: PlacePdfData): Uint8Array {
     // hour by hour
     const wv = (h: PlaceHour, id: string) => placeWaves(h).find(w => w.id === id);
     const wave = (id: string): Col => ({
-        title: id === 'swh' ? 'SWH m/s' : id === 'sea' ? 'Sea m/s' : id === 'sw1' ? 'Swell 1 m/s' : 'Swell 2 m/s',
+        title: id === 'swh' ? 'SWH m/s' : id === 'sea' ? 'Wind sea m/s' : id === 'sw1' ? 'Swell 1 m/s' : 'Swell 2 m/s',
         w: 56,
         get: h => {
             const w = wv(h, id);

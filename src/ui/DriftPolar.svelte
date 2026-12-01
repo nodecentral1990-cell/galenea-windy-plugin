@@ -1,7 +1,8 @@
 <!-- Drift polar (owner, 2026-11-26; corrected the same day: "current ... must show the resultant", "arrow length in
      proportion to the polar diagram, and dynamic ... sometimes we drift at 3 kts", "all the weather arrows and their
      periods"). White circle, north up. Speed rings sized to the fastest arrow (0.5 to 8 kn). From the centre, all on the
-     same scale, tip exactly at the speed: WIND DRIFT (green, through the water), CURRENT (blue, dashed, where it sets) and the
+     same scale, tip exactly at the speed: WIND DRIFT (green, through the water), WAVE DRIFT (brown, what the sea and swells
+     add, through the water), CURRENT (blue, dashed, where it sets) and the
      RESULTANT drift over the ground (orange, thick). Wind barb inside (from where it blows, gust beside it). Outside the rim
      the SWH, Sea, Swell 1 and Swell 2 flags from where they come, height / period inside (two lanes when close together).
      The ship at its estimated heading in the middle; the other way it may lie, faint. -->
@@ -56,7 +57,7 @@
     const angDiff = (a: number, b: number) => Math.abs(((a - b + 540) % 360) - 180);
 
     $: heading = vel && wx?.windKn != null ? vel.heading : null;
-    $: fastest = Math.max(vel?.kn ?? 0, wx?.cur?.kn ?? 0, vel?.leewayKn ?? 0);
+    $: fastest = Math.max(vel?.kn ?? 0, wx?.cur?.kn ?? 0, vel?.leewayKn ?? 0, vel?.waveKn ?? 0);
     $: top = TOPS.find(x => x >= fastest * 1.12) ?? Math.ceil(fastest * 1.12);
     $: rings = ringsFor(top);
     $: art = draw(wx, vel, top, colors);
@@ -115,6 +116,7 @@
         }
         // the parts and the resultant, all from the centre on the speed rings
         if (v && v.leewayKn > 0.01) s += arrow(v.leewayToward, v.leewayKn, topKn, 1.6, '#2e9e5b');
+        if (v && v.waveKn > 0.01) s += arrow(v.waveToward, v.waveKn, topKn, 1.6, '#8a5a2b');
         if (w.cur && w.cur.kn > 0.01) s += arrow(w.cur.set, w.cur.kn, topKn, 2.2, '#1f6fd1', true);
         if (v && v.kn > 0.01) {
             s += arrow(v.toward, v.kn, topKn, 3.4, '#ffb020');

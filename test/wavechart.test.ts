@@ -108,6 +108,6 @@ test('wave systems: Windy sea used when read; SWH only as the fallback', async (
     assert.deepEqual(waveSystems(base).map(w => w.label), ['SWH', 'Swell 1', 'Swell 2'], 'sea not read yet: SWH');
     const read = { ...(base as object), seaHs: 2.5, seaDir: 30, seaPeriod: 6, seaWindy: true } as never;
     const sys = waveSystems(read);
-    assert.deepEqual(sys.map(w => w.label), ['Sea', 'Swell 1', 'Swell 2']);
+    assert.deepEqual(sys.map(w => w.label), ['Wind sea', 'Swell 1', 'Swell 2']);
     assert.deepEqual([sys[0].height, sys[0].fromDir, sys[0].period], [2.5, 30, 6]);
 });

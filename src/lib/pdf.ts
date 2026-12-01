@@ -32,6 +32,9 @@ function encode(s: string): number[] {
     return out;
 }
 
+/** The characters of s this PDF cannot show (they print as "?"): letters outside the Latin alphabet */
+export const notLatin = (s: string): string[] => [...s].filter(ch => ch !== '?' && encode(ch)[0] === 63);
+
 /** Width of a string in points */
 export function textWidth(s: string, size: number, bold = false): number {
     const w = bold ? HELV_B_W : HELV_W;
@@ -174,7 +177,7 @@ export class Pdf {
         }
         add(`<< /Type /Pages /Kids [${kids.map(k => `${k} 0 R`).join(' ')}] /Count ${kids.length} >>`);
         const cat = add(`<< /Type /Catalog /Pages ${pagesId} 0 R >>`);
-        const info = add(`<< /Producer (Galenea Windy plugin) /CreationDate (D:${new Date().toISOString().replace(/[-:T]/g, '').slice(0, 14)}Z) >>`);
+        const info = add(`<< /Producer (Passagewise Windy plugin) /CreationDate (D:${new Date().toISOString().replace(/[-:T]/g, '').slice(0, 14)}Z) >>`);
         let out = '%PDF-1.4\n%âãÏÓ\n';
         const offs: number[] = [];
         objs.forEach((o, i) => {

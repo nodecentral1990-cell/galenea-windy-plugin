@@ -146,7 +146,7 @@ export function fmtRun(v: string | number | undefined | null): string {
 
 /** Which model runs the weather comes from, and when it was fetched (for display). */
 export function forecastInfo(series: WxSeries[]): { air: string; waves: string; fetched: string; other: string[] } | null {
-    const s = series.find(x => !x.model.startsWith('Open-Meteo')) ?? series[0];
+    const s = series.find(x => !/^(Open-Meteo|Free backup)/.test(x.model)) ?? series[0];
     if (!s) return null;
     // the waves from the first point that has Windy's wave forecast (the first point can be a berth on land)
     const sw = series.find(x => x.wavesModel) ;
@@ -163,7 +163,7 @@ export function forecastInfo(series: WxSeries[]): { air: string; waves: string; 
     const day = (t: number) => fmtRun(t).replace(/ \d{4}/, '');
     return {
         air: `${s.model} run ${fmtRun(s.refTime)}`,
-        waves: (sw ? `${sw.wavesModel} run ${fmtRun(sw.wavesRefTime)}` : 'no wave data') + (noW ? ` (${noW} point${noW === 1 ? '' : 's'} without Windy's waves: asked for again; waves from the next point or Open-Meteo meanwhile)` : ''),
+        waves: (sw ? `${sw.wavesModel} run ${fmtRun(sw.wavesRefTime)}` : 'no wave data') + (noW ? ` (${noW} point${noW === 1 ? '' : 's'} without Windy's waves: asked for again; waves from the next point or the backup wave forecast meanwhile)` : ''),
         fetched: isFinite(fetched) ? fmtRun(fetched) : 'unknown',
         other: [...span].sort((a, b) => a[1].from - b[1].from).map(([label, sp]) => `${label}: ${day(sp.from)} – ${day(sp.to)}`),
     };
@@ -412,7 +412,7 @@ export function checkLimits(wx: WxPoint, heading: number, th: Thresholds): Limit
     if (valid(sd)) {
         // sea direction: Windy's wind waves when read, else the wind direction
         const s = sectorOf(relFrom(sd, heading), th.sectorEdges);
-        add('Sea', grade(wx.seaHs, th.alert[s].seas, th.limit[s].seas), `Sea ${wx.seaHs?.toFixed(1)} m on the ${s}${wx.seaWindy ? '' : ' (worked out from SWH; sea not read from Windy yet)'}`);
+        add('Sea', grade(wx.seaHs, th.alert[s].seas, th.limit[s].seas), `Wind sea ${wx.seaHs?.toFixed(1)} m on the ${s}${wx.seaWindy ? '' : ' (worked out from SWH; wind sea not read yet)'}`);
     }
     // Cold and ice: below the limits (lower = worse)
     const c = th.cold ?? defaultCold();
@@ -453,7 +453,7 @@ export const seaDirOf = (wx: WxPoint): number | null => (valid(wx.seaDir) ? wx.s
 export function waveSystems(wx: WxPoint): WaveSystem[] {
     const out: WaveSystem[] = [];
     if (wx.seaWindy) {
-        if (valid(wx.seaHs) && valid(wx.seaDir) && valid(wx.seaPeriod)) out.push({ label: 'Sea', height: wx.seaHs, fromDir: wx.seaDir, period: wx.seaPeriod });
+        if (valid(wx.seaHs) && valid(wx.seaDir) && valid(wx.seaPeriod)) out.push({ label: 'Wind sea', height: wx.seaHs, fromDir: wx.seaDir, period: wx.seaPeriod });
     } else if (valid(wx.hs) && valid(wx.hsDir) && valid(wx.hsPeriod)) out.push({ label: 'SWH', height: wx.hs, fromDir: wx.hsDir, period: wx.hsPeriod });
     if (valid(wx.sw1) && valid(wx.sw1Dir) && valid(wx.sw1Period)) out.push({ label: 'Swell 1', height: wx.sw1, fromDir: wx.sw1Dir, period: wx.sw1Period });
     if (valid(wx.sw2) && valid(wx.sw2Dir) && valid(wx.sw2Period)) out.push({ label: 'Swell 2', height: wx.sw2, fromDir: wx.sw2Dir, period: wx.sw2Period });
@@ -463,7 +463,7 @@ export function waveSystems(wx: WxPoint): WaveSystem[] {
 /** The four wave kinds, named the same everywhere (owner, 2026-10-30): SWH, Sea, Swell 1, Swell 2 */
 export type WaveId = 'swh' | 'sea' | 'sw1' | 'sw2';
 export const WAVE_IDS: WaveId[] = ['swh', 'sea', 'sw1', 'sw2'];
-export const WAVE_LABEL: Record<WaveId, string> = { swh: 'SWH', sea: 'Sea', sw1: 'Swell 1', sw2: 'Swell 2' };
+export const WAVE_LABEL: Record<WaveId, string> = { swh: 'SWH', sea: 'Wind sea', sw1: 'Swell 1', sw2: 'Swell 2' };
 
 export interface WaveShown {
     id: WaveId;
@@ -480,7 +480,7 @@ export interface WaveShown {
 export function wavesOf(wx: WxPoint): WaveShown[] {
     return [
         { id: 'swh', label: 'SWH', h: wx.hs ?? null, dir: wx.hsDir ?? null, period: wx.hsPeriod ?? null, estimated: false },
-        { id: 'sea', label: 'Sea', h: wx.seaHs ?? null, dir: seaDirOf(wx), period: wx.seaWindy ? (wx.seaPeriod ?? null) : null, estimated: !wx.seaWindy },
+        { id: 'sea', label: 'Wind sea', h: wx.seaHs ?? null, dir: seaDirOf(wx), period: wx.seaWindy ? (wx.seaPeriod ?? null) : null, estimated: !wx.seaWindy },
         { id: 'sw1', label: 'Swell 1', h: wx.sw1 ?? null, dir: wx.sw1Dir ?? null, period: wx.sw1Period ?? null, estimated: false },
         { id: 'sw2', label: 'Swell 2', h: wx.sw2 ?? null, dir: wx.sw2Dir ?? null, period: wx.sw2Period ?? null, estimated: false },
     ];

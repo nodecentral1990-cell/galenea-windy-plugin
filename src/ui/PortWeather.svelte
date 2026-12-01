@@ -10,8 +10,8 @@
             <span class="g-card__title">{d.point.name || (d.point.nearest ? `Near ${d.point.nearest.name}` : 'At sea')}</span>
             <span class="mono pw__pos">{fmtLat(d.point.lat, 1)} {fmtLon(d.point.lon, 1)}</span>
             <Hint title="Port weather" width={360}>
-                <p><b>Weather and waves:</b> Windy's point forecast (ECMWF and ECMWF-WAM) for this point{d.stepH === 3 ? '; Windy gives it 3-hourly here, the hours between are worked out in between' : ''}. Times Windy does not cover come from Open-Meteo (free) when that is switched on (the gear beside this, Weather reading).</p>
-                <p><b>Tide, current, sea temperature, sea (wind waves when Windy's is not read):</b> Open-Meteo marine (Météo-France model, about 8 km grid). Tide = model sea level relative to <b>mean sea level, not chart datum</b>. Open-Meteo says it is "not suitable for coastal navigation and does not replace your nautical almanac": use the official tide tables.</p>
+                <p><b>Weather and waves:</b> Windy's point forecast (ECMWF and ECMWF-WAM) for this point{d.stepH === 3 ? '; Windy gives it 3-hourly here, the hours between are worked out in between' : ''}. Times Windy does not cover come from a free backup forecast (ECMWF / GFS model data) when that is switched on (the gear beside this, Weather reading).</p>
+                <p><b>Tide, current, sea temperature, sea (wind waves when Windy's is not read):</b> Météo-France marine model (about 8 km grid). Tide = model sea level relative to <b>mean sea level, not chart datum</b>. The data provider says it is "not suitable for coastal navigation and does not replace your nautical almanac": use the official tide tables.</p>
                 <p><b>Feels like</b>: wind chill when cold and windy, heat index when hot and humid. <b>Sun and moon</b>: worked out by the plugin (to a minute or two; the moon a few minutes). Arrows: wind and waves point the way they go (figures: where they come from); current: where it sets.</p>
             </Hint>
             <Gear host="portwx" chips={[{ id: 'weather' }]} />
@@ -22,7 +22,7 @@
         </div>
         <SettingsFold host="portwx" />
         <div class="g-prov"><Icon name="calendar" size={14} /> <span>{provText(d)}</span></div>
-        {#if !d.marine.ok}<div class="g-status g-status--warn">Tide, current and sea temperature not available: {d.marine.error || 'no answer from Open-Meteo'}.</div>{/if}
+        {#if !d.marine.ok}<div class="g-status g-status--warn">Tide, current and sea temperature not available: {d.marine.error || 'no answer from the marine data service'}.</div>{/if}
 
         <div class="pw__days" role="tablist">
             {#each d.days as day, i}

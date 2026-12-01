@@ -15,7 +15,7 @@
     <label title="Below this the sea is shown white"
         >SWH white below (m) <input type="number" step="0.5" min="0" max="15" value={$waveColors.min.hs} on:change={e => setMin('hs', e)} /></label>
     <label title="Below this the sea is shown white"
-        >Sea white below (m) <input type="number" step="0.5" min="0" max="15" value={$waveColors.min.sea} on:change={e => setMin('sea', e)} /></label>
+        >Wind sea white below (m) <input type="number" step="0.5" min="0" max="15" value={$waveColors.min.sea} on:change={e => setMin('sea', e)} /></label>
     <label title="Below this the sea is shown white"
         >Swell 1 and 2 white below (m) <input type="number" step="0.5" min="0" max="15" value={$waveColors.min.swell} on:change={e => setMin('swell', e)} /></label>
     <label

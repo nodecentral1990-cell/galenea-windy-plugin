@@ -35,6 +35,9 @@
 
 <script lang="ts">
     import { findPorts, type Port } from '../lib/seaNet';
+    import { ensureGeoData, geoReady } from '../windy/geoDataLoad';
+
+    ensureGeoData().catch(() => {});
 
     export let label: string;
     export let place: Place | null = null;
@@ -43,7 +46,8 @@
     let q = place?.name ?? '';
     let open = false;
     let hi = 0;
-    $: list = q.trim().length >= 2 && !place ? findPorts(q, 8) : [];
+    // the port list is data (loaded once): search again when it is in
+    $: list = q.trim().length >= 2 && !place && ($geoReady || true) ? findPorts(q, 8) : [];
     $: if (place && q !== place.name) q = place.name;
 
     function pick(p: Port) {

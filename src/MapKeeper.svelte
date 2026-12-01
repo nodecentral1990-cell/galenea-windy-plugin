@@ -52,6 +52,7 @@
     import { startAreaLayer, stopAreaLayer } from './windy/areaLayer';
     import { startChartLayers, stopChartLayers } from './windy/chartLayer';
     import { startClimate, stopClimate } from './windy/climateJob';
+    import { startEnsemble, stopEnsemble } from './windy/ensembleJob';
     import { openMenu, closeMenu } from './windy/contextMenu';
     import { waypointsOnLand } from './windy/land';
     import { RouteLayer } from './windy/mapLayer';
@@ -61,6 +62,9 @@
     import { startPlaces, stopPlaces } from './windy/placesLayer';
     import { setRingCenter, startRangeRings, stopRangeRings } from './windy/rangeRingsLayer';
     import { startDriftLayer, stopDriftLayer } from './windy/driftLayer';
+    import { startSarLayer, stopSarLayer } from './windy/sarLayer';
+    import { sarPickAt, setDatum } from './windy/sarJob';
+    import { ensureGeoData } from './windy/geoDataLoad';
     import { startDriftClock, stopDriftClock } from './windy/driftJob';
     import { startRollChart, stopRollChart } from './windy/rollChart';
     import { startSeaAreas, stopSeaAreas } from './windy/seaAreasLayer';
@@ -111,6 +115,13 @@
         logEvent('click', `Right-click on the map: ${view === 'port' ? 'Port weather' : 'Tides'} here`);
     }
 
+    /** Right-click on open water → the SAR datum there (the SAR section opens) */
+    function sarDatumHere(lat: number, lon: number) {
+        setDatum(lat, lon, Date.now(), 'right-click on the map');
+        goScreenOrOpen({ tab: 'sar' });
+        logEvent('click', 'Right-click on the map: SAR datum here');
+    }
+
     onMount(() => {
         safe('Look', () => (uninstallTheme = installTheme()));
         safe('Activity log', startLogging);
@@ -120,9 +131,13 @@
         safe('Ports and canals', startPlaces);
         safe('Sea areas and limits', startSeaAreas);
         safe('Climate beyond the forecast', startClimate);
+        safe('Ensemble for the ETA range', startEnsemble);
         safe('Range rings', startRangeRings);
+        // land map and port list (data, downloaded once and kept)
+        safe('Land map and ports', () => void ensureGeoData().catch(() => {}));
         safe('Drift on the map', startDriftLayer);
         safe('Drift clock', startDriftClock);
+        safe('SAR search pattern on the map', startSarLayer);
         safe('Place marker', showMarker);
         safe('Weather area on the map', startAreaLayer);
         safe('Weather by itself', startAutoWeather);
@@ -152,7 +167,7 @@
                     store.set('timestamp', time);
                 },
                 pick(lat, lon) {
-                    return pickAt(lat, lon);
+                    return sarPickAt(lat, lon) || pickAt(lat, lon);
                 },
                 onMapClick(lat, lon) {
                     if (!get(addMode)) return;
@@ -193,6 +208,7 @@
                         { label: 'Port weather here', action: () => placeHere(lat, lon, 'port') },
                         { label: 'Tides here', action: () => placeHere(lat, lon, 'tides') },
                         { label: 'Add waypoint here (at the end of the route)', action: () => appendWaypoint(lat, lon) },
+                        { label: 'SAR datum here', action: () => sarDatumHere(lat, lon) },
                     ]);
                 },
                 legClickInserts: () => get(legClickInserts),
@@ -218,10 +234,12 @@
             ['Nautical charts', stopChartLayers],
             ['Ports and canals', stopPlaces],
             ['Climate', stopClimate],
+            ['Ensemble', stopEnsemble],
             ['Sea areas', stopSeaAreas],
             ['Range rings', stopRangeRings],
             ['Drift', stopDriftLayer],
             ['Drift clock', stopDriftClock],
+            ['SAR', stopSarLayer],
             ['Weather by itself', stopAutoWeather],
             ['Weather area', stopAreaLayer],
             ['Place marker', hideMarker],

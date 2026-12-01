@@ -2,9 +2,13 @@
 // so it lives on when Windy closes the panel on a phone (owner's report, 2026-11-26).
 
 import MapKeeper from '../MapKeeper.svelte';
+import MapWindows from '../MapWindows.svelte';
 
 let inst: MapKeeper | null = null;
 let host: HTMLElement | null = null;
+/** The floating windows (graphs, ship window, weather bar, settings window): kept with the map part (owner, 2026-11-30) */
+let wins: MapWindows | null = null;
+let winHost: HTMLElement | null = null;
 
 /** Start the map part (nothing happens when it is already running) */
 export function startMapKeeper(): void {
@@ -18,10 +22,30 @@ export function startMapKeeper(): void {
     } catch (e) {
         console.error('[galenea] map part failed to start', e);
     }
+    try {
+        winHost = document.createElement('div');
+        winHost.className = 'pp-mapwindows';
+        document.body.appendChild(winHost);
+        wins = new MapWindows({ target: winHost });
+    } catch (e) {
+        console.error('[galenea] floating windows failed to start', e);
+    }
 }
 
 /** Stop the map part: the route, ships and charts leave the map */
 export function stopMapKeeper(): void {
+    try {
+        wins?.$destroy();
+    } catch {
+        /* gone */
+    }
+    wins = null;
+    try {
+        winHost?.remove();
+    } catch {
+        /* gone */
+    }
+    winHost = null;
     try {
         inst?.$destroy();
     } catch {

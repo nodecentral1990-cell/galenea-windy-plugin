@@ -44,14 +44,71 @@ function openAgain(): void {
             /* not there */
         }
         const msg = el?.querySelector('.pp-reopen__msg');
-        if (msg) msg.textContent = "Open Galenea from Windy's menu ☰";
+        if (msg) msg.textContent = "Open Passagewise from Windy's menu ☰";
     }, 2000);
 }
 
-/** The plugin was closed: on phones, leave the tab (if switched on) */
+const POS_KEY = 'windy-plugin-passage-plan:reopenPos';
+/** Computer: where the button was dragged to (px from the right edge and from the top), kept in this browser */
+function savedPos(): { right: number; top: number } | null {
+    try {
+        const p = JSON.parse(localStorage.getItem(POS_KEY) || 'null');
+        return p && isFinite(p.right) && isFinite(p.top) ? p : null;
+    } catch {
+        return null;
+    }
+}
+function placeDesk(box: HTMLElement): void {
+    const p = savedPos();
+    const W = window.innerWidth;
+    const H = window.innerHeight;
+    const r = Math.max(0, Math.min(W - 160, p ? p.right : 12));
+    const t = Math.max(60, Math.min(H - 120, p ? p.top : Math.round(H * 0.42)));
+    box.style.right = `${r}px`;
+    box.style.top = `${t}px`;
+}
+/** Computer: drag the button by itself (a press that moves more than 5 px is a drag, not a click) */
+function dragDesk(box: HTMLElement, onClick: () => void): void {
+    const btn = box.querySelector('.pp-reopen__open') as HTMLElement | null;
+    if (!btn) return;
+    btn.addEventListener('pointerdown', (e: PointerEvent) => {
+        const x0 = e.clientX;
+        const y0 = e.clientY;
+        const b = box.getBoundingClientRect();
+        const r0 = window.innerWidth - b.right;
+        const t0 = b.top;
+        let moved = false;
+        const mv = (ev: PointerEvent) => {
+            const dx = ev.clientX - x0;
+            const dy = ev.clientY - y0;
+            if (!moved && Math.hypot(dx, dy) < 5) return;
+            moved = true;
+            box.style.right = `${Math.max(0, Math.min(window.innerWidth - b.width, r0 - dx))}px`;
+            box.style.top = `${Math.max(0, Math.min(window.innerHeight - b.height, t0 + dy))}px`;
+        };
+        const up = () => {
+            window.removeEventListener('pointermove', mv);
+            window.removeEventListener('pointerup', up);
+            if (!moved) return onClick();
+            try {
+                localStorage.setItem(POS_KEY, JSON.stringify({ right: parseFloat(box.style.right), top: parseFloat(box.style.top) }));
+            } catch {
+                /* not kept */
+            }
+            logEvent('ui', 'Passagewise button moved');
+        };
+        window.addEventListener('pointermove', mv);
+        window.addEventListener('pointerup', up);
+        e.preventDefault();
+    });
+}
+
+/** The plugin was closed: leave the Passagewise button on the map (if switched on). Phones since 0.34; computers too
+ *  since the owner asked on 2026-11-30 ("for the web interface add the small button Passagewise, like the way you did
+ *  for mobile view ... and data on the screen like route extra are still visible"). */
 export function showReopenTab(isPhone: boolean): void {
     try {
-        if (!isPhone || !get(reopenTab) || typeof document === 'undefined') return;
+        if (!get(reopenTab) || typeof document === 'undefined') return;
         hideReopenTab();
         if (!document.getElementById('pp-reopen-css')) {
             const st = document.createElement('style');
@@ -60,17 +117,22 @@ export function showReopenTab(isPhone: boolean): void {
             document.head.appendChild(st);
         }
         el = document.createElement('div');
-        el.className = 'pp-reopen';
-        el.innerHTML = `<button type="button" class="pp-reopen__open" aria-label="Open Galenea again">${UP}<span>Galenea</span><span class="pp-reopen__msg"></span></button><button type="button" class="pp-reopen__x" aria-label="Close Galenea" title="Close Galenea: the route and charts leave the map (Settings → Map display: switch the tab off for good)">✕</button>`;
-        el.querySelector('.pp-reopen__open')?.addEventListener('click', openAgain);
+        el.className = isPhone ? 'pp-reopen' : 'pp-reopen pp-reopen--desk';
+        el.innerHTML = `<button type="button" class="pp-reopen__open" aria-label="Open Passagewise again">${UP}<span>Passagewise</span><span class="pp-reopen__msg"></span></button><button type="button" class="pp-reopen__x" aria-label="Close Passagewise" title="Close Passagewise: the route, windows and charts leave the map (Settings → Map display: switch this button off for good)">✕</button>`;
+        if (isPhone) el.querySelector('.pp-reopen__open')?.addEventListener('click', openAgain);
+        else {
+            placeDesk(el);
+            dragDesk(el, openAgain);
+            el.querySelector('.pp-reopen__open')?.setAttribute('title', 'Open the Passagewise panel again (drag to move this button)');
+        }
         el.querySelector('.pp-reopen__x')?.addEventListener('click', () => {
             // ✕ = close Galenea fully: the route, ships and charts leave the map too (owner, 2026-11-26)
-            logEvent('click', 'Galenea tab ✕: closed fully (map part stopped)');
+            logEvent('click', 'Passagewise tab ✕: closed fully (map part stopped)');
             hideReopenTab();
             stopMapKeeper();
         });
         document.body.appendChild(el);
-        logEvent('ui', 'Panel closed on a phone: Galenea tab left on the map');
+        logEvent('ui', `Panel closed${isPhone ? ' on a phone' : ''}: Passagewise button left on the map`);
     } catch {
         /* never let this stop Windy closing the plugin */
     }
@@ -97,5 +159,7 @@ export const REOPEN_CSS = `
 .pp-reopen__open{display:flex;align-items:center;gap:6px;padding:0 14px 0 12px}
 .pp-reopen__open svg{color:#4aa3ff}
 .pp-reopen__msg:not(:empty){font-weight:400;font-size:12px;opacity:.85;margin-left:6px}
+.pp-reopen--desk{left:auto;transform:none;bottom:auto;z-index:1200;font-size:14px;cursor:grab;touch-action:none}
+.pp-reopen--desk button{min-height:36px}
 .pp-reopen__x{padding:0 12px;border-left:1px solid #2c3e52 !important;color:#9fb3c8 !important;font-size:14px !important}
 `;

@@ -1,4 +1,5 @@
 // Drift mode (2026-11-26): heading, wind drift direction either side to the weather, current, tracks, land, fixes.
+import './geo-setup';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { accomFor, calibrate, defaultDriftSettings, driftParams, driftVel, nearestLandNm, pointAt, sideOf, stepDrift, type DriftParams } from '../src/lib/drift';

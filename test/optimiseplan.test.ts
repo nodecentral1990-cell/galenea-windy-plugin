@@ -1,3 +1,4 @@
+import './geo-setup';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { applyVersion, densify, stretchTimes, type RouteVersion } from '../src/lib/optimisePlan';

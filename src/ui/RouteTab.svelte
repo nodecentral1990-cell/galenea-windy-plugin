@@ -73,6 +73,33 @@
         {/if}
         {#each $plan.problems as p}<div class="pp-err">{p}</div>{/each}
     </div>
+    {#if $etaRange && $plan.eta != null}
+        {@const x = $etaRange}
+        <!-- ETA range for long voyages (owner, 2026-11-26, roadmap item 12): climate beyond the forecast, ensemble days 7–15 -->
+        <div class="rt-range" data-g="eta-range">
+            <div class="rt-range__head">
+                <b>ETA range</b> <span class="pp-note">(planning estimate, not a forecast)</span>
+                <Hint title="ETA range">
+                    <p><b>Likely</b> = the planned ETA above: the forecast, then the usual weather of the month (climate average).</p>
+                    <p><b>Slow case</b> = the same plan with a bad day (1 in 10, from the climate table) on every day after the forecast, plus the slow side of the ECMWF ensemble for days 7–15. <b>Early side</b> = the fast side of the ensemble (the climate table has no "good day" figure, so there is no early side from it).</p>
+                    <p>Only the weather loss changes (Kwon estimate, rough); speeds, RPM and stops stay as planned. No currents beyond the forecast. Check again as the forecast grows.</p>
+                </Hint>
+                <Gear host="times" line chips={[{ id: 'weather' }]} />
+            </div>
+            {#if x.fixedEta}
+                <div>ETA fixed (📌 or ETA mode): the weather changes the RPM and fuel needed, not the arrival.</div>
+            {:else}
+                <div>
+                    {#if x.early != null}Early side {fmtTime(x.early)} · {/if}Likely <b>{fmtTime(x.likely)}</b> · Slow case <b>{fmtTime(x.slow)} UTC</b> ({plusTime((x.slow - x.likely) / 3600e3)})
+                </div>
+            {/if}
+            {#if x.fuelLikely != null && x.fuelSlow != null}
+                <div>Fuel: {#if x.fuelEarly != null}early side {x.fuelEarly.toFixed(0)} t · {/if}likely <b>{x.fuelLikely.toFixed(0)} t</b> · slow case <b>{x.fuelSlow.toFixed(0)} t</b></div>
+            {/if}
+            {#each etaRangeWhy(x, $ensWx) as w}<div class="g-status rt-range__why">{w}</div>{/each}
+        </div>
+    {/if}
+    <SettingsFold host="times" />
 </div>
 
 {#if $route.voyage}
@@ -137,7 +164,8 @@
     import { fmtDuration, fmtLat, fmtLon, fmtTime } from '../lib/format';
     import { newRoute, type Route } from '../lib/model';
     import { bvsShipInfo } from '../lib/formats/bvs';
-    import { addMode, plan, route, selectedUids, sim, thresholds, updateRoute, vessel } from '../state';
+    import { addMode, ensWx, etaRange, plan, route, selectedUids, sim, thresholds, updateRoute, vessel } from '../state';
+    import { etaRangeWhy, plusTime } from '../lib/etaRange';
     import { downloadFile } from './download';
     import WaypointTable from './WaypointTable.svelte';
     import { logEvent } from '../lib/activityLog';
@@ -262,6 +290,21 @@
             font-size: 11px;
             opacity: 0.95;
         }
+    }
+    .rt-range {
+        margin-top: 8px;
+        padding: 6px 10px;
+        border-left: 3px solid var(--g-text-2);
+        color: var(--g-text-2);
+    }
+    .rt-range__head {
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 4px;
+    }
+    .rt-range__why {
+        margin: 4px 0 0;
     }
     .check {
         display: block;

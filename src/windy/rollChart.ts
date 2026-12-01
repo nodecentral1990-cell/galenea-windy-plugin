@@ -26,6 +26,7 @@ import { plan, vessel, workEnd, workProgress, workStart } from '../state';
 import { fetchSeries, runLimited, waitRedraw } from './forecast';
 import { spacingFor, viewBox, waveColorsSuspended, wrap } from './waveChart';
 import { mapKey, type MapKey } from '../ui/floatWin';
+import { ensureGeoData } from './geoDataLoad';
 
 export interface RollChartSettings {
     /** 'sig' = significant roll (as in the table); 'max' = likely biggest in 3 hours */
@@ -66,6 +67,7 @@ let fetchedAt = 0;
 
 /** Forecast points over the map view, then the roll lines (cached: the time slider needs no new fetch) */
 export async function rollLinesForView(quantity?: ChartQuantity): Promise<void> {
+    await ensureGeoData().catch(() => {});
     if (quantity) rollChartSettings.update(s => ({ ...s, quantity }));
     const why = motionMissing(get(vessel));
     if (why) {

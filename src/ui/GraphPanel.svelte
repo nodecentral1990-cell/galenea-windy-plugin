@@ -96,6 +96,10 @@
                                     <path d={pathOf(it.vals, g.plan.ranges[it.s.unit])} stroke={it.color} class="gp__line" />
                                 {/if}
                             {/each}
+                            {#each endMarks as m, k}
+                                <line x1={m.x} x2={m.x} y1={TOP} y2={graphH} class="gp__endline" />
+                                {#if g === graphs[0]}<text x={m.x + (m.x > plotW - MR - 150 ? -4 : 4)} y={TOP + 10 + k * 12} class="gp__endlbl" text-anchor={m.x > plotW - MR - 150 ? 'end' : 'start'}>{m.label}</text>{/if}
+                            {/each}
                             {#if nowX != null}<line x1={nowX} x2={nowX} y1={TOP} y2={graphH} class="gp__nowline" />{/if}
                             {#if mapX != null}<line x1={mapX} x2={mapX} y1={TOP} y2={graphH} class="gp__mapline" />{/if}
                             {#if hoverT != null}<line x1={xOf(hoverT)} x2={xOf(hoverT)} y1={TOP} y2={graphH} class="gp__hover" />{/if}
@@ -108,8 +112,10 @@
                     </svg>
                 </div>
                 <div class="gp__foot" bind:clientHeight={footSeen}>
-                    <span><b>{readT === hoverT ? ($phone ? 'At your finger' : 'At pointer') : 'At map time'}: {fmtTime(readT)} UTC</b> · yellow line = map time, green dashed = now · {$phone ? 'touch a graph to read it and set the map time there' : 'click to set the map there'}</span>
-                    <span class="gp__muted">{runInfo ? `Weather: ${runInfo.air} · waves ${runInfo.waves} · fetched ${runInfo.fetched}${$phone ? '.' : ''}` : 'No forecast for this plan yet: Weather tab → Get forecast (ship values only).'}{omWaves ? ` Waves from Open-Meteo where Windy's wave forecast had none: ${omWaves} of ${rows.length} times (marked OM in the table).` : ''}{noWaves ? ` No wave data at ${noWaves} times (neither Windy nor Open-Meteo): no roll / pitch there.` : ''} {$phone ? 'Roll / pitch are estimates. Planning aid only.' : 'RPM, power, slip, fuel from your speed table; roll / pitch are estimates. Planning aid only.'}</span>
+                    <span><label class="gp__sw gp__sw--sm gp__marksw" title="Grey dashed lines where the ocean current forecast ends and where the weather forecast ends (climate after). Also in Settings → Map display → Windows and overlays." data-g="graph-marks"
+                        ><input type="checkbox" checked={st.marks} on:change={e => setMarks(e.currentTarget.checked)} /><span class="knob" />Forecast-end marks</label
+                    > <b>{readT === hoverT ? ($phone ? 'At your finger' : 'At pointer') : 'At map time'}: {fmtTime(readT)} UTC</b> · yellow line = map time, green dashed = now{endMarks.length ? ', grey dashed = where a forecast ends' : ''} · {$phone ? 'touch a graph to read it and set the map time there' : 'click to set the map there'}</span>
+                    <span class="gp__muted">{runInfo ? `Weather: ${runInfo.air} · waves ${runInfo.waves} · fetched ${runInfo.fetched}${$phone ? '.' : ''}` : 'No forecast for this plan yet: Weather tab → Get forecast (ship values only).'}{omWaves ? ` Waves from the backup wave forecast (Météo-France marine model) where Windy's had none: ${omWaves} of ${rows.length} times (marked OM in the table).` : ''}{noWaves ? ` No wave data at ${noWaves} times (neither Windy nor the backup forecast): no roll / pitch there.` : ''}{noLoss ? ` ${noLoss}` : ''} {$phone ? 'Roll / pitch are estimates. Planning aid only.' : 'RPM, power, slip, fuel from your speed table; roll / pitch are estimates. Planning aid only.'}</span>
                 </div>
             {/if}
         </div>
@@ -128,9 +134,11 @@
     import { onResetAll } from './floatWin';
     import { updateSafeTop } from './phoneSafe';
     updateSafeTop();
-    import { axisPlan, GRAPH_SERIES, knotTicks, niceTicks, seriesById, type GraphCtx, type GraphSeries } from '../lib/graphSeries';
+    import { axisPlan, forecastEnds, GRAPH_SERIES, knotTicks, niceTicks, seriesById, type GraphCtx, type GraphSeries } from '../lib/graphSeries';
     import { buildRows, forecastInfo, type WxRow } from '../lib/weather';
     import { motionAt } from '../lib/motionEstimate';
+    import { lossInputs } from '../lib/speed';
+    import { lossMethodOf } from '../lib/model';
     import { fmtTime } from '../lib/format';
     import { climateTick, plan, planKey, route, thresholds, timelineTs, vessel, wxPlanKey, wxSeries, wxSweepValid } from '../state';
     import { goToNow } from '../windy/nowTime';
@@ -173,6 +181,15 @@
     // say where the waves (and so roll / pitch) came from, or why they are missing (owner's report, 2026-11-26)
     $: omWaves = rows.filter(r => r.wx?.wavesOM).length;
     $: noWaves = rows.filter(r => r.wx && !r.stopped && !r.wx.clim && r.wx.hs == null && r.wx.sw1 == null).length;
+    // where the ocean current forecast and the weather forecast end (owner, 2026-11-26: idefix37's SOG went flat after a
+    // few days because the current forecast ends at about 8-10 days; switch on / off)
+    $: endMarks = st.marks ? forecastEnds(rows).map(m => ({ x: xOf(m.t), label: m.kind === 'current' ? `Current forecast ends ${fmtTime(m.t)}` : 'Forecast ends: climate (C) after' })) : [];
+    function setMarks(on: boolean) {
+        graphState.update(s => ({ ...s, marks: on }));
+        logEvent('setting', `Graph forecast-end marks ${on ? 'on' : 'off'}`);
+    }
+    // the SOG has no weather slow-down when the ship's particulars are missing (owner, 2026-11-26)
+    $: noLoss = rows.length && lossMethodOf($route) === 'kwon' && !lossInputs($vessel) ? 'SOG has no weather slow-down: enter LBP, breadth and drafts in Settings → Ship particulars.' : '';
     $: ctx = {
         vessel: $vessel,
         motion: (r: WxRow) => (r.wx && !r.stopped ? motionAt(r.wx, r.pos.course, r.speedKn, $vessel) : null),
@@ -672,6 +689,23 @@
         stroke: #ffd400;
         stroke-width: 1.5;
     }
+    .gp__endline {
+        stroke: #b8c2cc;
+        stroke-width: 1.2;
+        stroke-dasharray: 2 4;
+    }
+    .gp__endlbl {
+        fill: #cfd8e0;
+        font-size: 10px;
+        paint-order: stroke;
+        stroke: #10161c;
+        stroke-width: 3px;
+    }
+    .gp__marksw {
+        display: inline-flex;
+        margin-right: 6px;
+        vertical-align: middle;
+    }
     .gp__nowline {
         stroke: #4cdf7c;
         stroke-width: 1.5;
@@ -779,6 +813,9 @@
         .gp__pick {
             min-height: 40px;
             font-size: 13px;
+        }
+        .gp__marksw {
+            min-height: 38px;
         }
         /* switches: the whole label is the touch target */
         .gp__lb > .gp__sw {

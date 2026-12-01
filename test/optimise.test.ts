@@ -1,3 +1,4 @@
+import './geo-setup';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { buildGrid, forecastPoints, optimise, evaluateTrack, toLegType, styledDistance, maxAbsLat, quickNm, defaultSpeeds, type OptimiseEnv } from '../src/lib/optimise';

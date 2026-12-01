@@ -9,8 +9,8 @@
             <span class="g-card__title">Tides: {d.point.name || (d.point.nearest ? `near ${d.point.nearest.name}` : 'at sea')}</span>
             <span class="mono tp__pos">{fmtLat(d.point.lat, 1)} {fmtLon(d.point.lon, 1)}</span>
             <Hint title="Tides" width={340}>
-                <p>From Open-Meteo's marine data (Météo-France model, about 8 km grid): the <b>model sea level</b>, which includes the tide, relative to <b>mean sea level</b>, not chart datum, so the heights are not the ones in the tide tables.</p>
-                <p>High and low waters are found from the hourly heights (time to the minute, worked out between the hours). Open-Meteo says it is "not suitable for coastal navigation and does not replace your nautical almanac". Near the coast, in estuaries and harbours the model can be far out: use the official tide tables (Admiralty / the national hydrographic office).</p>
+                <p>From the Météo-France marine model (about 8 km grid): the <b>model sea level</b>, which includes the tide, relative to <b>mean sea level</b>, not chart datum, so the heights are not the ones in the tide tables.</p>
+                <p>High and low waters are found from the hourly heights (time to the minute, worked out between the hours). The data provider says it is "not suitable for coastal navigation and does not replace your nautical almanac". Near the coast, in estuaries and harbours the model can be far out: use the official tide tables (Admiralty / the national hydrographic office).</p>
             </Hint>
             <div class="g-card__actions">
                 <button class="g-btn g-btn--s" disabled={!d.tide} on:click={pdf} title="Download as a PDF file"><Icon name="download" size={14} /> PDF</button>
@@ -19,7 +19,7 @@
         <div class="g-prov"><Icon name="calendar" size={14} /> <span>{placeSources(d)[1]}</span></div>
         <div class="g-status g-status--warn tp__warn">Model sea level above mean sea level, not chart datum. Not official tide tables.</div>
         {#if !d.tide}
-            <div class="g-status g-status--warn">No tide for this place: {d.marine.error || 'no answer from Open-Meteo'}.</div>
+            <div class="g-status g-status--warn">No tide for this place: {d.marine.error || 'no answer from the marine data service'}.</div>
         {:else}
             <div class="g-seg tp__span" role="tablist">
                 {#each [1, 3, 7] as n}<button class="g-seg__opt" class:is-on={span === n} role="tab" aria-selected={span === n} on:click={() => (span = n)}>{n === 1 ? 'Today' : `${n} days`}</button>{/each}

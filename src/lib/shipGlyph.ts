@@ -49,7 +49,7 @@ export function glyphFor(wx: WxPoint, heading: number, speedKn: number, vessel: 
                 : null,
         sea:
             ok(wx.seaHs) && ok(seaDirOf(wx)) && wx.seaHs > 0.05
-                ? { dir: seaDirOf(wx) as number, h: wx.seaHs, period: wx.seaPeriod ?? null, level: Math.max(lv('Sea'), hitSystems.has('Sea') ? 2 : 0) as Level }
+                ? { dir: seaDirOf(wx) as number, h: wx.seaHs, period: wx.seaPeriod ?? null, level: Math.max(lv('Sea'), hitSystems.has('Wind sea') ? 2 : 0) as Level }
                 : null,
         swell:
             ok(wx.sw1) && ok(wx.sw1Dir)

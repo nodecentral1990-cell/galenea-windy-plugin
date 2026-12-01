@@ -1,6 +1,7 @@
 import { test } from 'node:test';
+import { readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
-import { compareVersions, nextCandidates, notesBetween, RELEASE_NOTES } from '../src/lib/releaseNotes';
+import { compareVersions, NEWEST_IN_HISTORY, nextCandidates, notesBetween, RELEASE_NOTES } from '../src/lib/releaseNotes';
 import config from '../src/pluginConfig';
 
 test('version numbers compare as numbers (0.10 is newer than 0.9)', () => {
@@ -16,7 +17,17 @@ test('version numbers compare as numbers (0.10 is newer than 0.9)', () => {
 test('release notes: the current version has notes, newest first; notes after an update', () => {
     assert.equal(RELEASE_NOTES[0].version, config.version, 'add release notes for every version');
     for (let i = 1; i < RELEASE_NOTES.length; i++) assert.equal(compareVersions(RELEASE_NOTES[i - 1].version, RELEASE_NOTES[i].version), 1);
-    assert.deepEqual(notesBetween('0.24.0', '0.25.0').map(n => n.version), ['0.25.0', '0.24.2', '0.24.1']);
+    // 0.23.0 to 0.35.0 are a data file since 0.39 (Windy's upload size limit): older than every bundled note, newest first
+    const older = JSON.parse(readFileSync(new URL('../data/help/release-history.json', import.meta.url), 'utf8')).notes;
+    const all = [...RELEASE_NOTES, ...older];
+    for (let i = 1; i < all.length; i++) assert.equal(compareVersions(all[i - 1].version, all[i].version), 1, all[i].version);
+    assert.equal(older[older.length - 1].version, '0.23.0');
+    // the banner downloads the file only for users from before its newest version; the notes in between are all bundled
+    assert.equal(older[0].version, NEWEST_IN_HISTORY);
+    assert.equal(compareVersions(RELEASE_NOTES[RELEASE_NOTES.length - 1].version, NEWEST_IN_HISTORY), 1);
+    assert.deepEqual(notesBetween('0.24.0', '0.25.0', all).map(n => n.version), ['0.25.0', '0.24.2', '0.24.1']);
+    // a user of 0.25.0 (Windy's gallery) sees every version since, from both lists
+    assert.equal(notesBetween('0.25.0', config.version, all).length, all.findIndex(n => n.version === '0.25.0'));
 });
 
 test('speed graphs: a line every knot, labels every knot where there is room (owner 2026-11-24)', async () => {

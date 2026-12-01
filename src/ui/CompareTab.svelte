@@ -67,7 +67,7 @@
         <Hint title="Reading the comparison" width={360}>
             <p>Green = best, red = worst of the routes. Durations count time with wind or waves over the level, stops included. Wind over {GALE_KN} kn = Beaufort 8 and above. Wave and wind limits are your red limits (Settings → Weather limits).</p>
             <p>"Forecast covers" shows how much of each voyage had forecast data: past the end of the forecast nothing is counted.</p>
-            <p>Weather: ECMWF / ECMWF-WAM via Windy (Open-Meteo where Windy has nothing, if switched on); each route uses its own speeds, fixed ETAs and weather-loss setting; currents only if read. All times UTC.</p>
+            <p>Weather: ECMWF / ECMWF-WAM via Windy (a free backup forecast where Windy has nothing, if switched on); each route uses its own speeds, fixed ETAs and weather-loss setting; currents only if read. All times UTC.</p>
         </Hint>
     </div>
     <div class="row">
@@ -80,7 +80,7 @@
     <div class="row">
         <button class="pp-btn g-btn--primary" disabled={busy} on:click={getAllForecasts}><Icon name="refresh" size={15} /> Get forecast for all routes</button>
         {#if busy}<button class="pp-btn pp-btn--ghost" on:click={() => (signal.cancelled = true)}>Stop</button>{/if}
-        <label class="check" title="Currents come with the forecast (Open-Meteo marine). This also steps Windy's time slider with its currents layer for each route (about 1–2 s per step, so it takes a while); Windy's values then take over.">
+        <label class="check" title="Currents come with the forecast (Météo-France marine model). This also steps Windy's time slider with its currents layer for each route (about 1–2 s per step, so it takes a while); Windy's values then take over.">
             <input type="checkbox" bind:checked={withCurrents} /> also read currents (slow)
         </label>
         <button class="pp-btn pp-btn--ghost" on:click={() => (full = true)}><Icon name="expand" size={14} /> Full-size table</button>

@@ -46,7 +46,7 @@
                 <b>Roll / pitch estimate:</b> roll {motion.roll.toFixed(1)}° (likely largest in 3 h {motion.rollMax.toFixed(0)}°), pitch {motion.pitch.toFixed(1)}° (largest {motion.pitchMax.toFixed(1)}°).
                 <span class="pp-note">Estimate · damping {motion.full.damping.totalPct.toFixed(1)} %{motion.full.damping.bilgeKeelPct > 0 ? ` (bilge keels ${motion.full.damping.bilgeKeelPct.toFixed(1)} %)` : ', no bilge keels entered'} · parametric roll not predicted</span>
                 <Hint title="Roll and pitch estimate"><p>Linear estimate from the wave spectra (sea, swell 1, swell 2) and your ship particulars; damping {motion.full.damping.totalPct.toFixed(1)} % of critical. Typically within ±30–50 % for roll. Parametric roll is <b>not</b> predicted: watch the IMO warnings. Bilge keels, damping and marks: the gear beside this.</p></Hint>
-                <Gear host="motion-est" line chips={[{ id: 'motion', part: 'marks', label: 'Damping and marks' }, { id: 'motion', part: 'period', label: 'Roll period' }, { id: 'motion', part: 'keels', label: 'Bilge keels' }]} />
+                <Gear host="motion-est" line chips={[{ id: 'motion', part: 'marks', label: 'Damping and marks' }, { id: 'motion', part: 'period', label: 'Roll period' }, { id: 'motion', part: 'keels', label: 'Bilge keels' }, { id: 'motion', part: 'observed', label: 'Check against observed rolls' }]} />
             {:else}
                 <span class="pp-note">Roll / pitch estimate: {motionMissing($vessel) || 'no wave data here'}.</span>
                 <Gear host="motion-est" line chips={[{ id: 'ship', part: 'particulars', label: 'Ship particulars' }, { id: 'motion', part: 'period', label: 'Roll period' }]} />

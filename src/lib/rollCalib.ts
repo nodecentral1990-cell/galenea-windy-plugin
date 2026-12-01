@@ -78,16 +78,32 @@ export function obsUnusable(o: RollObservation): string {
     return '';
 }
 
-/** Estimate (roll as seen, and the mean roll period) for an observation with the two corrections */
+/**
+ * The ship as she was loaded when the observation was logged (2026-11-26: before, every entry was worked out with
+ * TODAY's GM, draft and roll period, so entries from an earlier loading were compared with the wrong ship and
+ * "Work out the corrections" after a new roll period mixed loadings). Same GM and draft as now: today's ship (with
+ * the latest roll period). Otherwise the GM, draft and roll period kept with the entry (no roll period kept: today's
+ * scaled by √(GM now / GM then)); a KG entered for today's loading does not fit, so it is estimated.
+ */
+export function shipAt(o: RollObservation, ship: MotionShip): MotionShip {
+    const gm = o.gm && o.gm > 0 ? o.gm : ship.gm;
+    const draft = o.draftM && o.draftM > 0 ? o.draftM : ship.draft;
+    if (Math.abs(gm - ship.gm) < 0.005 && Math.abs(draft - ship.draft) < 0.05) return ship;
+    const rollPeriod = o.rollPeriodS && o.rollPeriodS > 0 ? o.rollPeriodS : ship.rollPeriod * Math.sqrt(ship.gm / gm);
+    return { ...ship, gm, draft, rollPeriod, kg: null };
+}
+
+/** Estimate (roll as seen, and the mean roll period) for an observation with the two corrections, in the loading of its time */
 export function evalObs(o: RollObservation, ship: MotionShip, dampingFactor: number, periodFactor: number, opts: MotionOptions = {}, clinoHeightM: number | null = null): { amp: number; periodS: number | null } | null {
-    const s: MotionShip = { ...ship, rollPeriod: ship.rollPeriod * periodFactor, dampingFactor };
+    const b = shipAt(o, ship);
+    const s: MotionShip = { ...b, rollPeriod: b.rollPeriod * periodFactor, dampingFactor };
     const m = predictMotions(wavesToWx(o.waves), o.headingDeg, o.speedKn, s, opts);
     return m.ok ? { amp: comparableRoll(m, o.kind, instrumentFactor(o.instrument, o.clinoHeightM ?? clinoHeightM, m.rollPeriodS)), periodS: m.rollPeriodS } : null;
 }
 
 /** Roll as seen, estimated for an observation with the two corrections */
-export function estimateFor(o: RollObservation, ship: MotionShip, dampingFactor: number, periodFactor: number, opts: MotionOptions = {}): number | null {
-    return evalObs(o, ship, dampingFactor, periodFactor, opts)?.amp ?? null;
+export function estimateFor(o: RollObservation, ship: MotionShip, dampingFactor: number, periodFactor: number, opts: MotionOptions = {}, clinoHeightM: number | null = null): number | null {
+    return evalObs(o, ship, dampingFactor, periodFactor, opts, clinoHeightM)?.amp ?? null;
 }
 
 const median = (a: number[]) => {
@@ -172,9 +188,11 @@ export async function fitCalibration(obs: RollObservation[], ship: MotionShip, o
         progress?.(done, total);
         await new Promise(r => setTimeout(r, 0));
     }
-    const pct = (lnErr: number) => (Math.exp(lnErr) - 1) * 100;
+    // reported as the typical |estimate − seen| in % of what was seen, the same measure as the check's "Diff." column
+    // (2026-11-26; the search itself still uses the log ratio, which treats over- and under-estimates alike)
+    const pct = (x: number) => x * 100;
     const errOf = (est: Record<string, number>) => {
-        const e = use.filter(o => est[o.id] != null).map(o => Math.abs(Math.log(est[o.id] / o.observedDeg)));
+        const e = use.filter(o => est[o.id] != null).map(o => Math.abs(est[o.id] / o.observedDeg - 1));
         return e.length ? median(e) : 0;
     };
     return {

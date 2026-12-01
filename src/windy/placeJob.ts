@@ -16,6 +16,7 @@ import { forecastInfo, type WxSeries } from '../lib/weather';
 import { deviceOffline, fetchSeries, type AppSeries } from './forecast';
 import { IS_APP } from '../lib/appMode';
 import { idbGet, idbSet } from '../lib/idbCache';
+import { ensureGeoData } from './geoDataLoad';
 
 const DAY = 86400_000;
 export const PLACE_DAYS = 7;
@@ -193,6 +194,7 @@ const iconAtOf = (s: WxSeries | null) => (t: number) => {
 let seq = 0;
 /** Fetch and build the port weather and tides for the chosen point */
 export async function loadPlace(): Promise<void> {
+    await ensureGeoData().catch(() => {});
     const p = get(placePoint);
     if (!p) {
         placeStatus.set('Choose a place first: pick it on the map or type a port name.');
@@ -224,7 +226,7 @@ export async function loadPlace(): Promise<void> {
             marine: { ok: !!marine.m, error: marine.err, fetched: marine.m ? marine.at : null, kept: !!marine.kept },
             fetched: Date.now(),
         });
-        const miss = [!series ? (IS_APP ? (deviceOffline() ? 'weather (no internet, and no forecast kept on this phone for this place)' : 'weather (Open-Meteo did not answer, and nothing kept for this place)') : 'weather (Windy did not answer)') : '', !marine.m ? `tide, current and sea temperature (${IS_APP && deviceOffline() ? 'no internet, and nothing kept on this phone for this place' : `Open-Meteo: ${marine.err || 'no answer'}`})` : ''].filter(Boolean);
+        const miss = [!series ? (IS_APP ? (deviceOffline() ? 'weather (no internet, and no forecast kept on this phone for this place)' : 'weather (Open-Meteo did not answer, and nothing kept for this place)') : 'weather (Windy did not answer)') : '', !marine.m ? `tide, current and sea temperature (${IS_APP && deviceOffline() ? 'no internet, and nothing kept on this phone for this place' : `${IS_APP ? 'Open-Meteo' : 'marine data'}: ${marine.err || 'no answer'}`})` : ''].filter(Boolean);
         // app: say plainly when the kept data are shown (no internet)
         const keptS = IS_APP && (series as AppSeries | null)?.keptOffline;
         const kept = [keptS ? `weather downloaded ${series?.fetchedAt ? new Date(series.fetchedAt).toISOString().slice(0, 16).replace('T', ' ') + ' UTC' : 'earlier'}` : '', marine.kept ? `tide downloaded ${new Date(marine.at).toISOString().slice(0, 16).replace('T', ' ')} UTC` : ''].filter(Boolean);
@@ -246,7 +248,7 @@ export function placeSources(d: PlaceResult): string[] {
     const out: string[] = [];
     if (d.info) out.push(`Weather: ${IS_APP ? '' : 'Windy '}${d.info.air} · waves ${d.info.waves} · fetched ${d.info.fetched}${d.stepH === 3 ? ' · 3-hourly, hours in between worked out' : ''}${d.info.other.length ? ` · also ${d.info.other.join('; ')}` : ''}`);
     else out.push(IS_APP ? 'Weather: not available (no forecast downloaded or kept for this place)' : 'Weather: not available (Windy did not answer)');
-    out.push(d.marine.ok && d.marine.fetched ? `Tide, current, sea temperature: Open-Meteo marine (Météo-France model, about 8 km; CC BY 4.0), fetched ${d.marine.kept ? new Date(d.marine.fetched).toISOString().slice(0, 16).replace('T', ' ') : hm(d.marine.fetched)} UTC${d.marine.kept ? ' (kept on this phone)' : ''}` : `Tide, current, sea temperature: not available (${d.marine.error || 'Open-Meteo did not answer'})`);
+    out.push(d.marine.ok && d.marine.fetched ? `Tide, current, sea temperature: Météo-France marine model (about 8 km), fetched ${d.marine.kept ? new Date(d.marine.fetched).toISOString().slice(0, 16).replace('T', ' ') : hm(d.marine.fetched)} UTC${d.marine.kept ? ' (kept on this phone)' : ''}` : `Tide, current, sea temperature: not available (${d.marine.error || (IS_APP ? 'Open-Meteo did not answer' : 'the marine data service did not answer')})`);
     out.push('Sun and moon: worked out by the plugin');
     return out;
 }

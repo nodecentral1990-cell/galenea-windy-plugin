@@ -38,16 +38,17 @@
     import { onMount } from 'svelte';
 
     import config from '../pluginConfig';
-    import { compareVersions, notesBetween, RELEASE_NOTES } from '../lib/releaseNotes';
+    import { compareVersions, NEWEST_IN_HISTORY, notesBetween, RELEASE_NOTES } from '../lib/releaseNotes';
     import { autoCheck, installedPending, installUpdate, reloadWindy, updateBusy, updateStatus, updates, wantInstallSteps } from '../windy/updates';
     import InstallSteps from './InstallSteps.svelte';
+    import { loadOlderNotes } from '../windy/helpLoad';
 
     let steps = false;
     let busy = false;
     let justUpdated = false;
     let notes = notesBetween(null, config.version).slice(0, 1);
     let older = false;
-    const oldest = RELEASE_NOTES[RELEASE_NOTES.length - 1]?.version ?? '';
+    let oldest = RELEASE_NOTES[RELEASE_NOTES.length - 1]?.version ?? '';
     const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
     const fmtDay = (d: string) => {
         const [y, m, dd] = d.split('-').map(Number);
@@ -64,8 +65,16 @@
         if (seen && compareVersions(seen, config.version) < 0) {
             justUpdated = true;
             notes = notesBetween(seen, config.version);
-            // last opened a version older than the notes kept in the plugin: say where the rest is
-            older = RELEASE_NOTES.length > 0 && compareVersions(seen, RELEASE_NOTES[RELEASE_NOTES.length - 1].version) < 0;
+            // last opened a version older than the notes kept in the plugin: the older notes are downloaded (since 0.39)
+            older = compareVersions(seen, NEWEST_IN_HISTORY) < 0;
+            if (older)
+                loadOlderNotes().then(list => {
+                    if (!list.length) return;
+                    const all = [...RELEASE_NOTES, ...list];
+                    notes = notesBetween(seen, config.version, all);
+                    oldest = all[all.length - 1].version;
+                    older = compareVersions(seen, oldest) < 0;
+                });
         } else if (!seen) {
             updates.update(s => ({ ...s, seen: config.version }));
         }

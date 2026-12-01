@@ -13,6 +13,7 @@ import { logEvent } from '../lib/activityLog';
 import { legPolyline } from '../lib/geo';
 import { PASSAGES, ports, unwrapPath, type DistanceRow, type Port } from '../lib/seaNet';
 import { placesLayers, type PlacesLayers } from '../state';
+import { ensureGeoData } from './geoDataLoad';
 
 type Lyr = { remove(): unknown };
 let portLayers: Lyr[] = [];
@@ -166,6 +167,8 @@ export function startPlaces(): void {
         guard('Ports on the map', drawPorts);
         guard('Canals on the map', drawPassages);
     });
+    // the port list is data: draw the ports again once it is in
+    ensureGeoData().then(redraw).catch(() => {});
     map.on('moveend', redraw);
 }
 

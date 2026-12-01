@@ -13,6 +13,18 @@
         <div class="g-card__actions">
             <button class="pp-btn small" disabled={$route.waypoints.length < 2 || $route.etd == null} on:click={start} title={$route.etd == null ? 'Set the ETD first' : 'The part already sailed is then shown, and you can type in your present position'}><Icon name="play" size={14} /> Start voyage on this route</button>
         </div>
+    {:else}
+        <!-- the end of the voyage sits where the start was (owner, 2026-12-01: "there is an option to start the route but there
+             is no option to end the route"); asked again in the panel itself, not with the browser's pop-up (phone apps may
+             not show it) -->
+        <div class="g-card__actions">
+            {#if !armed}
+                <button class="pp-btn small" on:click={arm} data-g="voyage-end" title="Ends the voyage: the sailed part and your entered position are cleared; the route stays"><Icon name="stop" size={14} /> End voyage</button>
+            {:else}
+                <button class="pp-btn small vp-endnow" on:click={end} data-g="voyage-end-yes">Yes, end the voyage</button>
+                <button class="pp-btn pp-btn--ghost small" on:click={() => (armed = false)}>Keep it</button>
+            {/if}
+        </div>
     {/if}
 </div>
 <SettingsFold host="voyage" />
@@ -55,7 +67,7 @@
             ETA {fmtTime($plan.eta)} UTC.
         </div>
     {/if}
-    <button class="pp-btn pp-btn--ghost" on:click={end}><Icon name="stop" size={14} /> End voyage</button>
+    <p class="pp-note">End voyage (top of this card): the route stays, only the voyage (sailed part and your position) is cleared.</p>
 {/if}
 </div>
 
@@ -67,6 +79,7 @@
     import { get } from 'svelte/store';
 
     import { fmtTime } from '../lib/format';
+    import { logEvent } from '../lib/activityLog';
     import { positionAt } from '../lib/model';
     import { plan, route, sim, updateRoute } from '../state';
     import { refreshWeather } from '../windy/weatherJobs';
@@ -82,10 +95,19 @@
     function start() {
         updateRoute(r => (r.voyage = { startedAt: Date.now(), fix: null }));
     }
+    let armed = false;
+    let armTimer: ReturnType<typeof setTimeout> | null = null;
+    /** First press: ask again in the panel (8 s), second press ends the voyage */
+    function arm() {
+        armed = true;
+        if (armTimer) clearTimeout(armTimer);
+        armTimer = setTimeout(() => (armed = false), 8000);
+    }
     function end() {
-        if (!confirm('End the voyage? The position you entered is cleared; the route stays.')) return;
+        armed = false;
         updateRoute(r => (r.voyage = null));
         entering = false;
+        logEvent('click', 'Voyage ended (route kept)');
     }
     /** Open the entry, filled in with the planned position for the present time (to overwrite). */
     function openEntry() {
@@ -161,5 +183,10 @@
     .fixform {
         margin: 6px 0;
         max-width: 300px;
+    }
+    .vp-endnow {
+        background: #8a2b2b;
+        border-color: #b94a4a;
+        color: #fff;
     }
 </style>

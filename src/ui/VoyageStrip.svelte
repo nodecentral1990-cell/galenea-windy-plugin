@@ -11,7 +11,7 @@
         <div class="g-voy__l1">
             <button type="button" class="g-voy__name" title="Go to the route" on:click={() => goScreen({ tab: 'route', seg: 'waypoints' })}>{$route.name || 'Route'}</button>
             <span>
-                {#if $plan.etd != null}<span class="g-voy__wide">ETD {fmtTime($plan.etd)}{#if $plan.eta != null} → ETA {fmtTime($plan.eta)}{/if} UTC ·</span>{/if}
+                {#if $plan.etd != null}<span class="g-voy__wide">ETD {fmtTime($plan.etd)}{#if $plan.eta != null} → ETA {fmtTime($plan.eta)}{/if} UTC{#if slowCase}<span data-g="strip-range" title="Slow case: climate bad day (1 in 10) after the forecast and the slow side of the ensemble; a planning estimate, not a forecast. Details: Route → Times"> (slow case {fmtTime(slowCase)})</span>{/if} ·</span>{/if}
                 {$plan.totalNm.toFixed(0)} nm
             </span>
         </div>
@@ -54,9 +54,9 @@
                 {/if}
             {/if}
         </div>
-        {#if shipMissing}
+        {#if shipMissing && shipEffect}
             <div class="g-voy__l2 g-voy__wide" data-g="strip-ship">
-                <span>Ship not set up ({shipMissing}): no roll checks yet.</span>
+                <span>Ship not set up ({shipMissing}): {shipEffect} yet.</span>
                 <Gear host="voy" line chips={[{ id: 'ship', part: 'particulars' }]} />
             </div>
         {/if}
@@ -76,7 +76,9 @@
     import { buildRows, forecastInfo, rollPeriodFor, type WxRow } from '../lib/weather';
     import { FORECAST_OLD_H, forecastAge, worstAhead } from '../lib/voyageStrip';
     import { logEvent } from '../lib/activityLog';
-    import { climateTick, phone, plan, planKey, route, tableStepH, thresholds, vessel, wxPlanKey, wxSeries, wxSweepValid } from '../state';
+    import { lossInputs } from '../lib/speed';
+    import { lossMethodOf } from '../lib/model';
+    import { climateTick, etaRange, phone, plan, planKey, route, tableStepH, thresholds, vessel, wxPlanKey, wxSeries, wxSweepValid } from '../state';
     import { refreshWeather, weatherBusy, WX_BY, wxOffline } from '../windy/weatherJobs';
 
     let clock = Date.now();
@@ -84,6 +86,8 @@
     onDestroy(() => clearInterval(timer));
 
     $: hasRoute = $route.waypoints.length >= 2;
+    // ETA range (owner, 2026-11-26): the slow case beside the ETA when it is at least an hour later
+    $: slowCase = $etaRange && !$etaRange.fixedEta && $etaRange.slow - $etaRange.likely >= 3600e3 ? $etaRange.slow : null;
     $: stale = $wxPlanKey !== $planKey;
     $: state = !hasRoute ? 'empty' : $plan.etd == null ? 'etd' : $weatherBusy ? 'busy' : !$wxSeries.length ? 'forecast' : stale ? 'stale' : 'ok';
     // The strip is drawn when the plugin opens: a fault in these sums must never stop the panel (it then shows no "worst ahead")
@@ -100,7 +104,16 @@
     $: info = state === 'ok' ? guard(() => forecastInfo($wxSeries), null) : null;
     $: fetchedAt = $wxSeries.length ? Math.min(...$wxSeries.map(s => s.fetchedAt ?? Infinity)) : null;
     $: age = forecastAge(fetchedAt, clock);
-    $: shipMissing = hasRoute ? guard(() => [$vessel.lbp ? '' : 'LBP', rollPeriodFor($vessel).value ? '' : 'roll period'].filter(Boolean).join(', '), '') : '';
+    $: shipMissing = hasRoute
+        ? guard(() => {
+              const d = $vessel.draftFwd ?? $vessel.draftAft;
+              return [$vessel.lbp ? '' : 'LBP', $vessel.breadth ? '' : 'breadth', d ? '' : 'drafts', rollPeriodFor($vessel).value ? '' : 'roll period'].filter(Boolean).join(', ');
+          }, '')
+        : '';
+    // what is missing because of it, in words (owner, 2026-11-26: say when the weather slow-down is not worked out)
+    $: noRoll = hasRoute && guard(() => !$vessel.lbp || !rollPeriodFor($vessel).value, false);
+    $: noLoss = hasRoute && guard(() => lossMethodOf($route) === 'kwon' && !lossInputs($vessel), false);
+    $: shipEffect = [noRoll ? 'no roll checks' : '', noLoss ? 'no weather slow-down in the SOG and ETA' : ''].filter(Boolean).join(' and ');
 
     function openFile() {
         goScreen({ tab: 'route', seg: 'waypoints' });

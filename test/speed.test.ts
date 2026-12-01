@@ -1,3 +1,4 @@
+import './geo-setup';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { fromTable, hsToBeaufort, kwonLossPct, sogWithCurrent, stwForSog, driftOf, simulate, type Env } from '../src/lib/speed';

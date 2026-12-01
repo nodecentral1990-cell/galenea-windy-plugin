@@ -1,3 +1,4 @@
+import './geo-setup';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { farFromLand, speedOptions, speedPlan, type SpeedPlanInput } from '../src/lib/speedPlan';

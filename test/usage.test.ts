@@ -1,3 +1,4 @@
+import './geo-setup';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { buildLogFile, clearLog, logEvent, logFileName } from '../src/lib/activityLog';

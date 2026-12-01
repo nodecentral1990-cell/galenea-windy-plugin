@@ -9,6 +9,8 @@ import { derived, readable, writable, type Writable } from 'svelte/store';
 import { computePlan, currentsOn, emptyVessel, newRoute, newWaypoint, type Route, type Vessel } from './lib/model';
 import { currentAt, defaultThresholds, weatherAt, type Thresholds, type WxPoint, type WxSeries } from './lib/weather';
 import { simulate, type SimResult } from './lib/speed';
+import { climateAt } from './lib/climate';
+import { etaRange as etaRangeCalc, type EnsSet, type EtaRange } from './lib/etaRange';
 import type { ShipStyle } from './lib/shipSymbols';
 
 const KEY = 'windy-plugin-passage-plan:v1';
@@ -393,6 +395,9 @@ export interface SeaAreaLayers {
     eez: boolean;
     /** Names of the areas on the map */
     labels: boolean;
+    /** Light shade inside each IMO area (owner, 2026-12-01: "research some shade to display the areas") */
+    shade: boolean;
+    shadeStrength: 'light' | 'medium';
 }
 export const seaAreaLayers = persisted<SeaAreaLayers>('seaAreaLayers', {
     sox: false,
@@ -409,6 +414,8 @@ export const seaAreaLayers = persisted<SeaAreaLayers>('seaAreaLayers', {
     nm200: false,
     eez: false,
     labels: true,
+    shade: true,
+    shadeStrength: 'light',
 });
 
 /** Panel brightness for the wheelhouse at night (UI overhaul 2026-11-02): dim = softer text and accents */
@@ -439,3 +446,38 @@ export const rangeRings = persisted<boolean>('rangeRings', true);
 /** Live polar from the phone's GPS (owner, 2026-11-02): heading typed in (GPS gives only the course over ground),
  *  speed from GPS or typed in */
 export const liveSettings = persisted<{ heading: number; speedMode: 'gps' | 'manual'; manualSpeed: number }>('liveSettings', { heading: 0, speedMode: 'gps', manualSpeed: 12 });
+
+/** ECMWF ensemble wind for days 7–15 for the ETA range (owner, 2026-11-26, roadmap item 12); Settings → Weather reading */
+export const ensembleOn = persisted<boolean>('ensembleOn', true);
+/** The ensemble downloaded along the route (windy/ensembleJob.ts), or null */
+export const ensWx = writable<EnsSet | null>(null);
+
+/**
+ * ETA range for long voyages (lib/etaRange.ts): likely (= the planned ETA), slow case (climate bad day beyond the
+ * forecast + the ensemble's slow side) and early side (ensemble). Worked out a moment after the plan settles (it runs the
+ * plan about 50 times), null when there is nothing beyond the forecast and no ensemble.
+ */
+export const etaRange = derived(
+    [sim, route, vessel, basePlan, wxSeries, wxSweepValid, wxPlanKey, planKey, ensWx],
+    ([$sim, $route, $vessel, $base, $series, $sweep, $wxKey, $key, $ens], set: (v: EtaRange | null) => void) => {
+        if (!($series.length > 0 && $wxKey === $key)) return set(null);
+        const id = setTimeout(() => {
+            try {
+                set(
+                    etaRangeCalc($route, $base, $vessel, $sim, {
+                        forecast: (p, t) => weatherAt($series, p, t),
+                        current: (p, t) => (currentsOn($route) ? currentAt($series, $sweep, p, t) : null),
+                        usual: (lat, lon, t) => climateAt(lat, lon, t),
+                        bad: (lat, lon, t) => climateAt(lat, lon, t, true),
+                        ens: $ens,
+                    }),
+                );
+            } catch (e) {
+                console.error('[galenea] ETA range', e);
+                set(null);
+            }
+        }, 700);
+        return () => clearTimeout(id);
+    },
+    null as EtaRange | null,
+);

@@ -87,9 +87,9 @@ async function update(): Promise<void> {
     if (want.every(m => months.has(m))) return;
     try {
         await Promise.all(want.map(loadMonth));
-        setClimateSource((lat, lon, t) => {
+        setClimateSource((lat, lon, t, bad) => {
             const m = months.get(new Date(t).getUTCMonth() + 1);
-            return m ? climatePoint(m, lat, lon) : null;
+            return m ? climatePoint(m, lat, lon, bad) : null;
         });
         climateStatus.set(`Climate averages loaded for ${want.length} month${want.length === 1 ? '' : 's'} (ERA5, 2006–2025): used beyond the forecast, marked C.`);
         logEvent('weather', `Climate months loaded: ${want.join(', ')}`);
@@ -115,9 +115,9 @@ export function startClimate(): void {
     if (unsubs.length) return;
     // a climate source set before (months already loaded) stays valid
     if (months.size)
-        setClimateSource((lat, lon, t) => {
+        setClimateSource((lat, lon, t, bad) => {
             const m = months.get(new Date(t).getUTCMonth() + 1);
-            return m ? climatePoint(m, lat, lon) : null;
+            return m ? climatePoint(m, lat, lon, bad) : null;
         });
     unsubs = [basePlan.subscribe(soon), climateOn.subscribe(soon)];
 }

@@ -13,10 +13,13 @@
                 is where the ship may be if the drift is {$driftSettings.spreadPct} % faster or slower and {$driftSettings.spreadDeg}° either way.
             </p>
             <p>Type the gyro heading when you can see it: the app then knows the side and the angle. Update the position while drifting: the prediction then runs from the real position, and the plugin learns from every update how your ship really drifts (Settings → Drift).</p>
-            <p>Not included: wave drift (adds roughly 0.3–1 % of the wind speed in a developed sea, more in heavy swell), shallow water, wind shadow under land.</p></Hint
+            <p>Wave drift: the waves (wind sea and swells) push the ship the way they go, most in short, steep waves on the beam and for a deep-draft ship; long swell mostly passes under. An estimate (Settings → Drift).</p>
+            <p>Not included: shallow water, wind shadow under land.</p></Hint
         >
         <Gear host="drift" chips={[{ id: 'drift' }, { id: 'ship', part: 'particulars', label: 'Ship particulars' }]} />
     </div>
+    <!-- the gear above opens here (it had no place to open before 0.39) -->
+    <SettingsFold host="drift" />
     <p class="g-status g-status--warn">An estimate from the forecast, not a prediction you can rely on: keep the watch, radar and ECDIS. Times UTC.</p>
 
     {#if !$driftSession.on}
@@ -57,16 +60,19 @@
             {#if msg}<p class="g-status">{msg}</p>{/if}
             {#if r && r.tracks[0]?.intervals.length}
                 {@const tr0 = r.tracks.find(t => t.side === r.sideSeen) ?? r.tracks[0]}
+                {@const skill = driftSkill(tr0.intervals)}
                 <div class="dr-past" data-g="drift-past">
                     <b>How the ship drifted</b>
+                    {#if skill}<span data-g="drift-skill">{skillText(skill)}</span>{/if}
                     {#each tr0.intervals as iv}
                         <span>{hhmm(iv.from.t)} → {hhmm(iv.to.t)}: drifted <b>{iv.seenKn.toFixed(1)} kn toward {deg(iv.seenToward)}</b> · estimate was {iv.modelKn.toFixed(1)} kn toward {deg(iv.modelToward)}</span>
                     {/each}
                     {#each r.tracks as tr}
                         <span style="color:{SIDE_COLOR[tr.side]}">
-                            {r.tracks.length > 1 ? (tr.side === 'stbd' ? 'Starboard side: ' : 'Port side: ') : ''}{tr.cal ? `learned: wind drift ${Math.abs(Math.round((tr.cal.factor - 1) * 100))} % ${tr.cal.factor >= 1 ? 'faster' : 'slower'}, ${Math.abs(Math.round(tr.cal.turn))}° ${tr.cal.turn >= 0 ? 'to the right' : 'to the left'} of the estimate; used for the prediction ahead` : $driftSettings.learn ? 'not enough drift between the updates yet to learn from' : 'learning is off (Settings → Drift)'}.
+                            {r.tracks.length > 1 ? (tr.side === 'stbd' ? 'Starboard side: ' : 'Port side: ') : ''}{tr.cal ? `learned: wind drift ${Math.abs(Math.round((tr.cal.factor - 1) * 100))} % ${tr.cal.factor >= 1 ? 'faster' : 'slower'}${r.params.wave ? ' (and the wave drift with it)' : ''}, ${Math.abs(Math.round(tr.cal.turn))}° ${tr.cal.turn >= 0 ? 'to the right' : 'to the left'} of the estimate; used for the prediction ahead` : $driftSettings.learn ? 'not enough drift between the updates yet to learn from' : 'learning is off (Settings → Drift)'}.
                         </span>
                     {/each}
+                    <button class="g-btn g-btn--s" on:click={saveLog} data-g="drift-log"><Icon name="download" size={14} /> Save drift log (CSV)</button>
                 </div>
             {/if}
         </div>
@@ -82,7 +88,9 @@
                     {#if end && end.t > r.now}
                         <span>In {fmtDuration((end.t - r.now) / 3600e3)}: {fmtPos(end.lat, end.lon)}, {nmFrom(nowPt ?? r.from, end)} from here.</span>
                     {/if}
-                    {#if tr.danger}
+                    {#if !$geoReady}
+                        <span class="dr-warn" data-g="drift-noland">Land map not loaded yet (it is downloaded once, then kept): no land warning until it is in. Check the chart.</span>
+                    {:else if tr.danger}
                         <span class="dr-warn">Within {$driftSettings.dangerNm} nm of land at <b>{fmtTime(tr.danger.t)}</b> (in {fmtDuration((tr.danger.t - r.now) / 3600e3)}){night(tr.danger.t)}: reposition before then.</span>
                     {:else if tr.closest}
                         <span>Land never closer than {tr.closest.nm.toFixed(0)} nm in the next {$driftSettings.hours} h (coarse land map).</span>
@@ -94,7 +102,7 @@
             {/each}
             <p class="pp-note">
                 Sunset {r.nextSunset ? fmtTime(r.nextSunset) : '—'}, sunrise {r.nextSunrise ? fmtTime(r.nextSunrise) : '—'}. Wind drift {r.params.leewayPct.toFixed(1)} % of the wind ({r.params.leewayHow}); lies with the wind
-                {Math.round(r.params.theta)}° on the bow ({r.params.thetaHow}); drift {r.params.delta}° off downwind ({r.params.deltaHow}){r.cal ? `; corrected from your position updates (see above)` : ''}.
+                {Math.round(r.params.theta)}° on the bow ({r.params.thetaHow}); drift {r.params.delta}° off downwind ({r.params.deltaHow}); wave drift {r.params.waveHow}{r.cal ? `; corrected from your position updates (see above)` : ''}.
             </p>
 
             <div class="dr-polar">
@@ -129,7 +137,12 @@
                         {/if}
                         {#if here.vel}
                             <span class="dr-k--lee"><i></i>Wind drift <b>{here.vel.leewayKn.toFixed(1)} kn toward {deg(here.vel.leewayToward)}</b> (through the water)</span>
-                            <span class="dr-k--drift"><i></i>Drift over the ground <b>{here.vel.kn.toFixed(1)} kn toward {deg(here.vel.toward)}</b> = wind drift + current</span>
+                            {#if r.params.wave}
+                                <span class="dr-k--wave2"><i></i>Wave drift <b>{here.vel.waveKn.toFixed(1)} kn toward {deg(here.vel.waveToward)}</b> (what the waves add; estimate)</span>
+                            {:else}
+                                <span class="dr-k--wave2"><i></i>Wave drift: {r.params.waveHow}</span>
+                            {/if}
+                            <span class="dr-k--drift"><i></i>Drift over the ground <b>{here.vel.kn.toFixed(1)} kn toward {deg(here.vel.toward)}</b> = wind drift + {r.params.wave ? 'wave drift + ' : ''}current</span>
                             <span>Heading about <b>{deg(here.vel.heading)}</b>{otherHeading != null ? `, or ${deg(otherHeading)} with the other side to the weather (faint)` : ''}</span>
                         {/if}
                         {#if here.motion.m}
@@ -184,12 +197,14 @@
     import Icon from './base/Icon.svelte';
     import Hint from './base/Hint.svelte';
     import Gear from './base/Gear.svelte';
+    import SettingsFold from './settings/SettingsFold.svelte';
     import PositionInput from './PositionInput.svelte';
     import DateTimeField from './DateTimeField.svelte';
     import DriftPolar from './DriftPolar.svelte';
     import { logEvent } from '../lib/activityLog';
     import { IS_APP } from '../lib/appMode';
-    import { pointAt, type Side } from '../lib/drift';
+    import { driftSkill, pointAt, type Side } from '../lib/drift';
+    import { downloadFile } from './download';
     import { fmtDuration, fmtPos, fmtTime } from '../lib/format';
     import { rhumbInverse } from '../lib/geo';
     import { nearestLandNm } from '../lib/drift';
@@ -197,7 +212,8 @@
     import { flagColors, timelineTs } from '../state';
     import { wavesOf } from '../lib/weather';
     import { shipNow } from '../windy/mapKeeperState';
-    import { addFix, driftAt, driftMotion, driftBusy, driftResult, driftSession, driftSettings, driftStatus, driftWx, driftWxAt, getDriftWeather, removeLastFix, startDrift, stopDrift } from '../windy/driftJob';
+    import { geoReady } from '../windy/geoDataLoad';
+    import { addFix, driftAt, driftLogRows, driftLogText, driftMotion, driftBusy, driftResult, driftSession, driftSettings, driftStatus, driftWx, driftWxAt, getDriftWeather, removeLastFix, startDrift, stopDrift } from '../windy/driftJob';
     import { SIDE_COLOR, SIDE_NAME, fitDrift, fitWhenReady } from '../windy/driftLayer';
 
     let lat: number | null = null;
@@ -328,6 +344,17 @@
         fT = Date.now();
         msg = 'Position updated: the prediction runs from here.';
     }
+    function skillText(k: NonNullable<ReturnType<typeof driftSkill>>): string {
+        const how = (pct: number, turn: number) =>
+            `${Math.abs(pct) < 5 ? 'about right in speed' : `${Math.abs(Math.round(pct))} % too ${pct < 0 ? 'slow' : 'fast'}`}, ${Math.abs(turn) < 3 ? 'about right in direction' : `${Math.abs(Math.round(turn))}° to the ${turn < 0 ? 'left' : 'right'}`}`;
+        return `Check against your positions (${k.n} interval${k.n > 1 ? 's' : ''}, ${k.hours.toFixed(1)} h): the plain estimate was ${how(k.pct, k.turn)} of the real drift, about ${k.missNmH.toFixed(1)} nm off per hour${k.learned ? `; with learning from the earlier updates: ${how(k.learned.pct, k.learned.turn)}` : ''}.`;
+    }
+    function saveLog() {
+        const rows = driftLogRows();
+        const d = new Date();
+        downloadFile(driftLogText(), 'text/csv', `passagewise-drift-log-${d.toISOString().slice(0, 16).replace(/[-:]/g, '').replace('T', '-')}Z.csv`);
+        logEvent('drift', `Drift log saved: ${rows.length} interval(s)`, rows);
+    }
     function stop() {
         if (!confirm('Stop drift mode? The drift tracks go off the map.')) return;
         stopDrift();
@@ -431,6 +458,9 @@
     }
     .dr-k--drift i {
         background: #ffb020;
+    }
+    .dr-k--wave2 i {
+        background: #8a5a2b;
     }
     .dr-k--cur b {
         color: #6fb2ff;

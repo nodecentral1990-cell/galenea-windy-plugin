@@ -14,6 +14,7 @@ import { estimateLeeway } from '../lib/shipTypes';
 import { applySpeedPlan, farFromLand, speedOptions, speedPlan, trackOf, type Hazard, type SpeedPlanResult } from '../lib/speedPlan';
 import { checkLimits, forecastInfo, rollPeriodFor, waveSystems, weatherAt } from '../lib/weather';
 import { addToCompare, plan, planKey, route, sim, thresholds, updateRoute, vessel, workEnd, workProgress, workStart, wxPlanKey, wxSeries } from '../state';
+import { ensureGeoData } from './geoDataLoad';
 
 export type AvoidKind = 'waves' | 'swell' | 'wind' | 'imo' | 'cold' | 'motion';
 export const AVOID_LABEL: Record<AvoidKind, string> = {
@@ -101,6 +102,7 @@ export const spRouteKey = (): string => JSON.stringify([get(planKey), get(route)
 const legAt = (p: PlanCalc, s: number) => Math.max(0, p.legs.findIndex(l => l.cumNm >= s - 1e-9));
 
 export async function runSpeedPlan(arriveMode: 'planned' | 'earliest' | 'own', ownEta: number | null): Promise<void> {
+    await ensureGeoData().catch(() => {});
     const r = get(route);
     const p = get(plan);
     const v = get(vessel);

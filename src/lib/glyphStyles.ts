@@ -26,7 +26,7 @@ export const GLYPH_STYLES: { id: GlyphStyle; no: number; name: string }[] = [
 
 type Kind = 'swh' | 'sea' | 'sw1' | 'sw2';
 const KINDS: Kind[] = ['swh', 'sea', 'sw1', 'sw2'];
-const NAME: Record<Kind, string> = { swh: 'SWH', sea: 'Sea', sw1: 'Swell 1', sw2: 'Swell 2' };
+const NAME: Record<Kind, string> = { swh: 'SWH', sea: 'Wind sea', sw1: 'Swell 1', sw2: 'Swell 2' };
 type W = { k: Kind; h: number; t: number | null; dir: number; level: Level };
 type P = { x: number; y: number };
 type Wx = { waves: W[]; by: Partial<Record<Kind, W>>; wind: { dir: number; kn: number; level: Level } | null };
@@ -296,7 +296,7 @@ const DRAW: Partial<Record<GlyphStyle, Draw>> = {
         KINDS.forEach((k, i) => {
             const wv = wx.by[k];
             const bx = x + 18 + i * pitch;
-            out += txt(bx, base + 9, { swh: 'SWH', sea: 'Sea', sw1: 'Sw 1', sw2: 'Sw 2' }[k], { size: 8, fill: wv ? lighterColor(pt.base[k]) : '#6f7c8a', halo: false, weight: 'normal' });
+            out += txt(bx, base + 9, { swh: 'SWH', sea: 'W sea', sw1: 'Sw 1', sw2: 'Sw 2' }[k], { size: 8, fill: wv ? lighterColor(pt.base[k]) : '#6f7c8a', halo: false, weight: 'normal' });
             if (!wv) return;
             const bh = Math.max(2, Math.min(44, wv.h * 9));
             out += `<rect x="${f(bx - 7)}" y="${f(base - bh)}" width="14" height="${f(bh)}" fill="${pt.fill(wv)}" stroke="rgba(0,0,0,0.85)" stroke-width="1"/>`;

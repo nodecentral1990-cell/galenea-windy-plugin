@@ -37,6 +37,7 @@ import { fmtRun, sampleSeries, type WxSeries } from '../lib/weather';
 import { workEnd, workProgress, workStart } from '../state';
 import { fetchSeries, runLimited } from './forecast';
 import { mapKey, type MapKey } from '../ui/floatWin';
+import { ensureGeoData } from './geoDataLoad';
 
 const KEY = 'windy-plugin-passage-plan:wavecolors';
 function load(): WaveColorSettings {
@@ -117,6 +118,7 @@ export const wrap = (lon: number): number => ((((lon + 180) % 360) + 360) % 360)
 
 /** Fetch the forecast at grid points over the map view (cached: moving the time slider needs no new fetch). */
 export async function loadLinesForView(): Promise<void> {
+    await ensureGeoData().catch(() => {});
     const { south, north, west, east } = viewBox();
     const step = spacingFor(north - south, east - west);
     const lat0 = Math.floor(south / step) * step;
@@ -279,8 +281,8 @@ export async function drawLines(): Promise<void> {
 // ---------- legend on the map ----------
 
 let legend: MapKey | null = null;
-const LBL: Record<WaveLine, string> = { hs: 'SWH', sea: 'Sea', swell1: 'Swell 1', swell2: 'Swell 2' };
-const OVERLAY_NAME: Record<string, string> = { waves: 'SWH (waves)', wwaves: 'Sea (wind waves)', swell1: 'Swell 1', swell2: 'Swell 2', swell3: 'Swell 3', swell: 'Swell' };
+const LBL: Record<WaveLine, string> = { hs: 'SWH', sea: 'Wind sea', swell1: 'Swell 1', swell2: 'Swell 2' };
+const OVERLAY_NAME: Record<string, string> = { waves: 'SWH (waves)', wwaves: 'Wind sea (wind waves)', swell1: 'Swell 1', swell2: 'Swell 2', swell3: 'Swell 3', swell: 'Swell' };
 
 function updateLegend(): void {
     const s = get(waveColors);

@@ -48,7 +48,7 @@ updates.subscribe(s => {
     }
 });
 /** What the app says instead of checking Windy's plugin server (the app is updated by installing a newer APK) */
-export const APP_UPDATE_NOTE = "New versions of the Galenea app come from the owner's GitHub page (Releases): download the newer APK on the phone and install it over this one. Your route and settings are kept.";
+export const APP_UPDATE_NOTE = "New versions of the Passagewise app come from the owner's GitHub page (Releases): download the newer APK on the phone and install it over this one. Your route and settings are kept.";
 export const updateStatus = writable(IS_APP ? APP_UPDATE_NOTE : '');
 export const updateBusy = writable(false);
 /** Version installed in this page but not yet started (Windy must reload the page) (owner's report, 2026-10-30) */
