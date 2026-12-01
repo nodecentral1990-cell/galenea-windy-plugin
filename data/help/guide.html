@@ -184,7 +184,47 @@
         2–5 NM for ships, 120° turns to starboard, 9 legs; second search turned 30°. Parallel track: CSP S/2 inside a corner;
         2, 3, 4 or 5+ ships as in IAMSAR's figures, or sub-areas. Ship + aircraft: Vs = S × Va / (L + S). Radar: line
         abreast, 1.5 × the detection range apart.</li>
-    <li>Sweep width helper: W = WU × fw from IAMSAR's tables; coverage C = W / S, usually 1.0 (S = W).</li>
+    <li>When to use each pattern (IAMSAR Vol. III): <b>expanding square</b>: most effective when the search object is known
+        within relatively close limits; the commence search point is always the datum; never by several ships at once.
+        <b>Sector</b>: when the position of the search object is accurately known and the area is small; a circle centred on
+        the datum; one ship only (an aircraft may search the same circle on its own). <b>Track line, return</b>: when a craft
+        has disappeared along a known route; along one side of its track and back on the other. <b>Track line,
+        non-return</b>: along the intended track and once on each side, then the unit carries on and does not return (for
+        both: datum = the start of the missing craft's track). <b>Parallel track</b>: a large area when the survivors'
+        position is uncertain; CSP S/2 inside a corner; legs parallel to the long sides; several ships: IAMSAR's patterns
+        for 2, 3, 4 and 5+ ships, or sub-areas. <b>Creeping line</b>: legs across the area while it creeps along its length
+        (IAMSAR lists the creeping line search, CS); the area centred on the datum. <b>Ship + aircraft</b>: normally only with
+        an OSC on scene; the aircraft does most of the searching, the ship steams at a steady course and speed as its
+        checkpoint. <b>Radar search</b>: with several ships, when the position is not known reliably and no aircraft may be
+        available; loose line abreast, spacing 1.5 × the expected detection range.</li>
+    <li>Sweep width helper: IAMSAR's corrected sweep width W = WU × fw from its tables; coverage C = W / S; "the
+        recommended coverage (C) for most situations is 1.0", so S = W. The SMC normally gives S: use the helper to check,
+        or when none is given.</li>
+    <li>Size of the search area: IAMSAR: if the search must start at once, assume R = 10 NM. Else each craft covers
+        A = S × V × T, all together At = A1 + A2 + …, R = √At / 2; the area is the square round the circle of radius R on
+        the datum.</li>
+    <li><b>Drift of the datum</b>. IAMSAR Vol. III: "drift has two components: leeway and total water current"; "leeway
+        direction is downwind"; "drift direction and speed is the vector sum of leeway and total water current"; drift
+        distance = drift speed × time from the datum time to the commence search time. Liferafts: IAMSAR's liferaft leeway
+        graph (0 to 32 kn). Persons in the water: "no leeway". Other objects: type the leeway as a share of the wind.</li>
+    <li>IAMSAR: for a person in the water with an expanding square or sector search, DR navigation "will minimize pattern
+        distortion relative to the search object"; so does a datum marker buoy or smoke float with the pattern performed
+        relative to it. The switch "move the turn points with the current" does this on the plan.</li>
+    <li><b>Several ships or aircraft</b>: type each unit's name and call sign under the pattern (own ship: the ship's name
+        from Settings → Ship particulars unless you type one; kept in this browser). The names show on the map (commence
+        search point and end), in the units list and the table of legs, in the route files and in the PDF.</li>
+    <li><b>Files</b>: choose the route format (any of the plugin's: RTZ, RT3, JRC, Furuno, GPX, …) and press "Save route"
+        beside a unit. Or set for each unit "Route file", "In the user map" or "Not saved" and press "Save the files": the
+        route files plus one <b>user map</b> (GPX or KML) with the tracks of the units marked so, their CSP, turns with UTC
+        times and END as labelled points, the datum and the area, so one vessel can watch the others. "Set up the files for"
+        a unit gives that vessel's set: its own track as the route, everyone else in the user map (own ship's set is the
+        default). Several files come in one zip. File names: pattern-unit-commence search time (UTC), e.g.
+        PS-MV_Atlantic_Star-20261201T1430Z.rtz; waypoints CSP, T1, T2 … END; an aircraft's route is named "AIRCRAFT TRACK".
+        The makers' own user-chart files (Furuno XML, JRC, Wärtsilä / Transas, Kongsberg) are not written yet: their layouts
+        are not public. GPX and KML are open formats; whether your ECDIS loads them as a user map is not known: try it.
+        Check every file on the ECDIS before use. "Search plan (PDF)": the datum and its drift, the pattern's numbers, the
+        area, a drawing of all units (north up, scale bar) and every unit's table of legs, times UTC. Names in letters
+        outside the Latin alphabet show as "?" in the PDF.</li>
 </ul></div></details>
 <details class="gd"><summary>🧊 Cold weather, ice and spray icing</summary><div class="gd__b"><ul>
     <li><b>Windy has no sea-ice data</b> (no ice edge, concentration or thickness; Windy's "icing" layer is icing for
