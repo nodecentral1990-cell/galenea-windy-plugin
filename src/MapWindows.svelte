@@ -52,7 +52,7 @@
     import { openSetWin, setWin } from './ui/settings/foldState';
     import { graphState, phoneGraphOpen } from './ui/graphState';
     import { mapLayer, shipGlyphFn, shipNow } from './windy/mapKeeperState';
-    import { forecastInfo, nearestSweep, rollPeriodFor, weatherAt, withWindySea } from './lib/weather';
+    import { currentAt, forecastInfo, rollPeriodFor, weatherAt, withWindySea } from './lib/weather';
     import { positionAt } from './lib/model';
     import { fmtTime } from './lib/format';
     import { motionAt } from './lib/motionEstimate';
@@ -68,8 +68,9 @@
     $: wxOk = $wxSeries.length > 0 && $wxPlanKey === $planKey;
     $: nowWxRaw = now && wxOk ? weatherAt($wxSeries, now, $timelineTs) : null;
     $: nowWx = nowWxRaw ? withWindySea(nowWxRaw, $wxSweepValid, $timelineTs) : null;
-    $: nowCur = now ? nearestSweep($wxSweepValid, $timelineTs, 'currentKn') : null;
-    $: nowCurrent = nowCur && nowCur.currentKn != null && nowCur.currentSet != null ? { kn: nowCur.currentKn, set: nowCur.currentSet } : null;
+    // current set and rate in the ship window (forum, Ejder Eldek, 2026-12-02: "not appearing ... available on the Motion tab"):
+    // Windy's map reading when done, else the current downloaded with the forecast, the same as the speeds and the Motion tab
+    $: nowCurrent = now ? currentAt(wxOk ? $wxSeries : [], $wxSweepValid, now, $timelineTs) : null;
     $: nowGlyph = now ? glyph(now) : null;
     $: nowSog = now ? trackSog($plan, $timelineTs) : null;
     $: nowStw = now && !now.stopped ? ($plan.legs[Math.max(0, now.legIdx)]?.stw ?? null) : 0;

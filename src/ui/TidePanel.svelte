@@ -60,8 +60,48 @@
             </div>
         {/if}
     </div>
+    <!-- Currents at the same place (owner, 2026-12-01: "Currents, just like the tides, with direction and speed of the current
+         in knots, point on map, location, position ... export to pdf ... under the same tab as tides") -->
+    <div class="g-card" data-g="currents-card">
+        <div class="g-card__head">
+            <span class="g-card__title">Currents: {d.point.name || (d.point.nearest ? `near ${d.point.nearest.name}` : 'at sea')}</span>
+            <span class="mono tp__pos">{fmtLat(d.point.lat, 1)} {fmtLon(d.point.lon, 1)}</span>
+            <div class="g-card__actions">
+                <button class="g-btn g-btn--s" disabled={!hasCur} on:click={curPdf} data-g="currents-pdf" title="Download as a PDF file"><Icon name="download" size={14} /> PDF</button>
+            </div>
+        </div>
+        <div class="g-status g-status--warn tp__warn"><span>Model current (Météo-France marine model, about 8 km): rate in kn and the direction it <b>sets</b> (°T). Near the coast and in tidal streams it can be far out: not official tidal stream data.</span></div>
+        {#if !hasCur}
+            <div class="g-status g-status--warn">No current for this place: {d.marine.error || 'no answer from the marine data service'}.</div>
+        {:else}
+            <h4>Strongest each day <small class="pp-note">UTC</small></h4>
+            <div class="tp__cmax">
+                {#each d.days as day}
+                    {@const mx = maxCur(day.day)}
+                    <span><b>{DOW[new Date(day.day).getUTCDay()]} {new Date(day.day).getUTCDate()}</b> {mx ? `${mx.curKn?.toFixed(1)} kn → ${d3(mx.curSet)} at ${hm(mx.t)}` : '—'}</span>
+                {/each}
+            </div>
+            <h4>Every hour <small class="pp-note">kn · ° it sets towards · arrow = the way it flows</small></h4>
+            <div class="pp-scroll tp__gw">
+                <table class="tp__grid" data-g="currents-grid">
+                    <thead><tr><th>UTC</th>{#each d.days as day}<th>{DOW[new Date(day.day).getUTCDay()]} {new Date(day.day).getUTCDate()}</th>{/each}</tr></thead>
+                    <tbody>
+                        {#each HOURS as hr}
+                            <tr>
+                                <td class="mono">{p2(hr)}:00</td>
+                                {#each d.days as day}
+                                    {@const row = byT.get(day.day + hr * 3600e3)}
+                                    <td>{#if row?.curKn != null}{#if row.curSet != null && row.curKn >= 0.05}<i class="tp__arr" style="transform:rotate({row.curSet}deg)">↑</i>{/if}{row.curKn.toFixed(1)} <small>{d3(row.curSet)}</small>{:else}—{/if}</td>
+                                {/each}
+                            </tr>
+                        {/each}
+                    </tbody>
+                </table>
+            </div>
+        {/if}
+    </div>
 {:else if !$placeBusy}
-    <div class="g-empty"><Icon name="motion" size={30} /><p>Choose a place above: tide graph, high and low waters and the height every hour for 7 days.</p></div>
+    <div class="g-empty"><Icon name="motion" size={30} /><p>Choose a place above: tide graph, high and low waters and the height every hour for 7 days, and the current (rate and set) every hour.</p></div>
 {/if}
 
 <script lang="ts">
@@ -71,8 +111,8 @@
     import TideGraph from './TideGraph.svelte';
     import { downloadFile } from './download';
     import { fmtLat, fmtLon } from '../lib/format';
-    import { tidePdf } from '../lib/placePdf';
-    import type { PlaceDay } from '../lib/placeWx';
+    import { currentPdf, tidePdf } from '../lib/placePdf';
+    import type { PlaceDay, PlaceHour } from '../lib/placeWx';
     import { logEvent } from '../lib/activityLog';
     import { placeBusy, placeData, placeSources } from '../windy/placeJob';
 
@@ -88,6 +128,19 @@
         const hs = day.turns.filter(t => t.kind === 'high').map(t => t.h);
         const ls = day.turns.filter(t => t.kind === 'low').map(t => t.h);
         return hs.length && ls.length ? (Math.max(...hs) - Math.min(...ls)).toFixed(2) : '—';
+    }
+    $: hasCur = !!d?.hours?.some(h => h.curKn != null);
+    const d3 = (v: number | null | undefined) => (v == null ? '' : `${String(Math.round(v)).padStart(3, '0')}°`);
+    function maxCur(day: number) {
+        let best: PlaceHour | null = null;
+        for (const h of d?.hours ?? []) if (h.t >= day && h.t < day + 86400e3 && h.curKn != null && (!best || h.curKn > (best.curKn ?? 0))) best = h;
+        return best;
+    }
+    function curPdf() {
+        if (!d) return;
+        const name = (d.point.name || `${d.point.lat.toFixed(2)}_${d.point.lon.toFixed(2)}`).replace(/[^\w.-]+/g, '_');
+        downloadFile(currentPdf({ ...d, sources: placeSources(d).slice(1, 2) }), 'application/pdf', `currents-${name}-${new Date().toISOString().slice(0, 10)}.pdf`);
+        logEvent('place', 'Currents PDF saved');
     }
     function pdf() {
         if (!d) return;
@@ -162,5 +215,18 @@
     }
     .nowrap {
         white-space: nowrap;
+    }
+    .tp__cmax {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 4px 14px;
+        font-size: 12px;
+        margin-bottom: 6px;
+    }
+    .tp__arr {
+        display: inline-block;
+        font-style: normal;
+        color: #7fd0ff;
+        margin-right: 3px;
     }
 </style>

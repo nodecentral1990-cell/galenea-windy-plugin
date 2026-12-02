@@ -290,3 +290,36 @@ export function tidePdf(d: PlacePdfData): Uint8Array {
     footer(pdf, `Tides ${placeTitle(d)}`);
     return pdf.output();
 }
+
+/** Currents (owner, 2026-12-01: "Currents, just like the tides, with direction and speed of the current in knots ... export to
+ *  pdf ... under the same tab as tides"): every hour, rate (kn) and where it sets (°T, with an arrow), hours down, days across */
+export function currentPdf(d: PlacePdfData): Uint8Array {
+    const pdf = new Pdf(true);
+    const M = 32;
+    let y = header(pdf, d, 'Currents');
+    for (const l of wrapText('Ocean current from the Météo-France marine model (about 8 km grid): rate in knots and the direction it SETS (flows towards), °T. A model: near the coast, in straits and in tidal streams it can be far out. Not official tidal stream atlases.', pdf.w - 2 * M, 8)) {
+        pdf.text(M, y, l, { size: 8, color: WARN });
+        y += 10;
+    }
+    y += 6;
+    const days = d.days.length || 7;
+    const cw = Math.min(90, (pdf.w - 2 * M - 40) / days);
+    pdf.rect(M, y, 40 + cw * days, 13, HEAD);
+    pdf.text(M + 3, y + 9.5, 'UTC', { size: 7.5, bold: true });
+    for (let i = 0; i < days; i++) pdf.text(M + 40 + i * cw + 3, y + 9.5, dayTxt(d.startDay + i * 86400e3).slice(0, 10), { size: 7.5, bold: true });
+    y += 13;
+    for (let hr = 0; hr < 24; hr++) {
+        pdf.text(M + 3, y + 8.5, `${p2(hr)}:00`, { size: 7.5 });
+        for (let i = 0; i < days; i++) {
+            const row = d.hours.find(z => z.t === d.startDay + i * 86400e3 + hr * 3600e3);
+            const x = M + 40 + i * cw;
+            if (row?.curKn != null && row.curSet != null && row.curKn >= 0.05) pdf.arrow(x + 7, y + 6, row.curSet, 7, [40, 40, 40], 0.7);
+            pdf.text(x + 14, y + 8.5, row?.curKn != null ? `${row.curKn.toFixed(1)} kn ${row.curSet != null ? String(Math.round(row.curSet)).padStart(3, '0') + '°' : ''}` : '—', { size: 7.5 });
+        }
+        pdf.line(M, y + 12, M + 40 + cw * days, y + 12, 0.2, LINE);
+        y += 12;
+    }
+    pdf.text(M, Math.min(pdf.h - 32, y + 12), 'Arrows point the way the current sets. Rate in knots. All times UTC.', { size: 6.8, color: GREY });
+    footer(pdf, `Currents ${placeTitle(d)}`);
+    return pdf.output();
+}

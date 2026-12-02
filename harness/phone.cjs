@@ -201,6 +201,11 @@ async function run(browser, W, H, out) {
             await page.waitForTimeout(200);
             ok(/UTC · -?\d+\.\d\d m/.test((await page.locator('.tg__hov').textContent().catch(() => '')) || ''), 'Tides: a touch on the graph reads the time and height there (no pointer to hover with)');
             await shot('p04i-tides-data');
+            const cu = page.locator('[data-g="currents-card"]');
+            await cu.scrollIntoViewIfNeeded().catch(() => {});
+            const cb = await cu.boundingBox().catch(() => null);
+            ok(cb && cb.x >= 0 && cb.x + cb.width <= W + 1 && (await page.locator('[data-g="currents-grid"] tbody tr').count()) === 24, `Currents on the phone: under the tides, fits the width, every hour (${Math.round(cb?.width ?? 0)} px)`);
+            await shot('p04j-currents');
         }
         await page.unroute(/marine-api\.open-meteo\.com/, marineFake);
         await page.locator('.plugin__content').evaluate(el => (el.scrollTop = 0));

@@ -1746,7 +1746,18 @@ async function go(page, name) {
         await page.locator('.g-seg__opt', { hasText: 'Tides' }).click();
         await page.waitForTimeout(300);
         ok((await page.locator('.tg svg path').count()) >= 2 && (await page.locator('.tg svg circle').count()) >= 6, 'tide graph with high and low waters');
-        ok((await page.locator('.tp__grid tbody tr').count()) === 24, 'hourly tide heights: 24 hours × the days');
+        ok((await page.locator('.tp__grid:not([data-g="currents-grid"]) tbody tr').count()) === 24, 'hourly tide heights: 24 hours × the days');
+        // Currents under Tides (owner, 2026-12-01): rate in kn, where it sets, arrows, every hour, PDF
+        const cuTxt = (await page.locator('[data-g="currents-card"]').innerText().catch(() => '')) || '';
+        ok(/Currents:/.test(cuTxt) && /\d\d°\d\d\.\d'[NS]/.test(cuTxt) && /sets/.test(cuTxt) && !/Open-Meteo/i.test(cuTxt), 'Currents card under Tides: place, position, "sets", no service name' + (cuTxt ? '' : ' [no card]'));
+        ok((await page.locator('[data-g="currents-grid"] tbody tr').count()) === 24 && /\d\.\d kn → \d{3}°/.test(cuTxt) && (await page.locator('[data-g="currents-grid"] .tp__arr').count()) > 0, 'currents every hour (kn and the direction it sets) with arrows, and the strongest each day');
+        await page.locator('[data-g="currents-card"]').scrollIntoViewIfNeeded().catch(() => {});
+        await page.screenshot({ path: `${out}/36b-currents.png` });
+        const [cuDl] = await Promise.all([page.waitForEvent('download'), page.locator('[data-g="currents-pdf"]').click()]);
+        const cuPath = `${out}/currents.pdf`;
+        await cuDl.saveAs(cuPath);
+        ok(fs.readFileSync(cuPath).toString('latin1').startsWith('%PDF') && /^currents-/.test(cuDl.suggestedFilename()), `currents PDF (${cuDl.suggestedFilename()})`);
+        await page.locator('.tg').first().scrollIntoViewIfNeeded().catch(() => {});
         await page.screenshot({ path: `${out}/36-tides.png` });
         const [tdDl] = await Promise.all([page.waitForEvent('download'), page.locator('.g-card__actions button', { hasText: 'PDF' }).first().click()]);
         const tdPath = `${out}/tides.pdf`;

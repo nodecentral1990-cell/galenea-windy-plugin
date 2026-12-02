@@ -45,7 +45,7 @@
                     <tr><td /><td>Wave power</td><td colspan="2"><b class="pw pw{band(wx.powerKw)}">{f0(wx.powerKw)}{wx.powerCalc ? '*' : ''} kW/m</b></td><td colspan="2">{bandText(wx.powerKw)}</td></tr>
                     {#if icing && icing.cls !== 'none'}<tr class="ice"><td /><td>Icing</td><td colspan="2"><b>{icing.cls}</b></td><td colspan="2">spray · air {f0(wx.airTempC)} °C, sea {f0(wx.seaTempC)} °C</td></tr>{/if}
                     <tr><td /><td>Roll / pitch</td><td colspan="2"><b>{motion ? `${motion.roll.toFixed(0)}° / ${motion.pitch.toFixed(1)}°` : '—'}</b></td><td colspan="2">{motion ? `estimate${calOn ? ' (fine-tuned)' : ''} · max ${motion.rollMax.toFixed(0)}° / ${motion.pitchMax.toFixed(1)}° in 3 h` : 'estimate: ⚙ Settings → Roll and pitch'}</td></tr>
-                    <tr><td><i style="background:#ff9f1a" /></td><td>Current</td><td colspan="2"><b>{current ? `${f1(current.kn)} kn` : '—'}</b></td><td colspan="2">{current ? `sets towards ${deg(current.set)}` : 'not read (Weather tab)'}</td></tr>
+                    <tr><td><i style="background:#ff9f1a" /></td><td>Current</td><td colspan="2"><b>{current ? `${f1(current.kn)} kn` : '—'}</b></td><td colspan="2">{current ? `sets towards ${deg(current.set)}` : 'no current forecast here at this time'}</td></tr>
                 </table>
                 {#if logging && polar}
                     <RollObsForm {wx} lat={pos.lat} lon={pos.lon} heading={pos.course} speed={stw} {mapTs} resonance={polar.settings} onClose={() => (logging = false)} />

@@ -12,6 +12,14 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
     {
+        version: '0.40.0',
+        date: '2026-12-02',
+        notes: [
+            'Weather → Tides now shows the currents at the same place too: the rate in knots and the direction it sets (°T) every hour for 7 days, with arrows, the strongest each day, and a PDF. Model current (Météo-France marine model), not tidal stream data: near the coast and in tidal streams it can be far out.',
+            'Ship window: the current set and rate (orange dashed arrow in the diagram, and the line under it) now show from the downloaded forecast too, the same current the Motion tab and the speeds use. Before, it showed only after Windy\'s own current map was read. Thanks to Ejder Eldek for the report.',
+        ],
+    },
+    {
         version: '0.39.0',
         date: '2026-12-01',
         notes: [
