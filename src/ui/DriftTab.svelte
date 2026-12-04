@@ -32,6 +32,7 @@
         <div class="g-card__actions dr-row">
             <button class="g-btn g-btn--s" on:click={fromShip} disabled={!$shipNow} title="The ship's position on the plan at the map time"><Icon name="ship" size={14} /> Ship on the plan</button>
             <button class="g-btn g-btn--s" on:click={fromGps} title="This phone's / computer's position"><Icon name="crosshair" size={14} /> My position (GPS)</button>
+            {#if !$phone}<button class="g-btn g-btn--s" class:is-on={$driftPicking === 'start'} data-g="drift-pick" on:click={() => togglePick('start')} title="Click the map where the ship is stopped (the click does not add a waypoint)"><Icon name="crosshair" size={14} /> {$driftPicking === 'start' ? 'Click the map… (Esc to stop)' : 'Pick on the map'}</button>{/if}
             <button class="g-btn g-btn--s" on:click={fromMap} title="The middle of the map"><Icon name="map" size={14} /> Map centre</button>
         </div>
         {#if msg}<p class="g-status">{msg}</p>{/if}
@@ -46,6 +47,7 @@
             <b>Update position while drifting</b>
             <p class="pp-note">Each update moves the prediction to where the ship really is, and teaches it how your ship drifts.</p>
             <button class="g-btn g-btn--primary dr-start" on:click={updateNowGps} data-g="drift-update-gps"><Icon name="crosshair" size={15} /> Update position now (GPS)</button>
+            {#if !$phone}<button class="g-btn g-btn--s" class:is-on={$driftPicking === 'fix'} data-g="drift-fix-pick" on:click={() => togglePick('fix')} title="Click the ship's position on the map, then check the time and press Update position"><Icon name="crosshair" size={14} /> {$driftPicking === 'fix' ? 'Click the map… (Esc to stop)' : 'Pick the position on the map'}</button>{/if}
             <details class="dr-type" bind:open={typeOpen}>
                 <summary>…or type the position (from the ECDIS / GPS)</summary>
                 <div class="dr-grid">
@@ -191,6 +193,7 @@
 </div>
 
 <script lang="ts">
+    import { onDestroy } from 'svelte';
     import { map } from '@windy/map';
     import store from '@windy/store';
 
@@ -209,12 +212,13 @@
     import { rhumbInverse } from '../lib/geo';
     import { nearestLandNm } from '../lib/drift';
     import { sunTimes } from '../lib/astro';
-    import { flagColors, timelineTs } from '../state';
+    import { flagColors, phone, timelineTs } from '../state';
     import { wavesOf } from '../lib/weather';
     import { shipNow } from '../windy/mapKeeperState';
     import { geoReady } from '../windy/geoDataLoad';
     import { addFix, driftAt, driftLogRows, driftLogText, driftMotion, driftBusy, driftResult, driftSession, driftSettings, driftStatus, driftWx, driftWxAt, getDriftWeather, removeLastFix, startDrift, stopDrift } from '../windy/driftJob';
     import { SIDE_COLOR, SIDE_NAME, fitDrift, fitWhenReady } from '../windy/driftLayer';
+    import { cancelDriftPick, driftPicked, driftPicking, startDriftPick, type DriftPickFor } from '../windy/driftPick';
 
     let lat: number | null = null;
     let lon: number | null = null;
@@ -300,6 +304,29 @@
             lon = b;
             t0 = Date.now();
         });
+    // Pick on the map (owner, 2026-12-03): one click on the map gives the position; not on phones (Windy hides the map)
+    function togglePick(what: DriftPickFor) {
+        if ($driftPicking === what) return cancelDriftPick();
+        startDriftPick(what);
+        msg = what === 'start' ? 'Click the map where the ship is stopped.' : 'Click the ship\'s position on the map.';
+    }
+    $: if ($driftPicked) {
+        const p = $driftPicked;
+        driftPicked.set(null);
+        if (p.for === 'start') {
+            lat = p.lat;
+            lon = p.lon;
+            msg = 'Picked on the map: check the time it stopped, then Start drift.';
+        } else {
+            fLat = p.lat;
+            fLon = p.lon;
+            fT = Date.now();
+            typeOpen = true;
+            msg = 'Picked on the map: check the time, then press Update position.';
+        }
+        logEvent('click', `Drift: position picked on the map (${p.for})`);
+    }
+    onDestroy(() => cancelDriftPick());
     function fromMap() {
         try {
             const c = map.getCenter();

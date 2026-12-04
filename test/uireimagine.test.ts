@@ -23,6 +23,10 @@ test('map tool: picking a place wins over adding waypoints and over a click on a
     assert.equal(clickAction('off', true, false), 'none');
     assert.equal(toolNote('off'), '');
     assert.match(toolNote('place'), /does not add a waypoint/);
+    // Drift tab pick (owner, 2026-12-03): wins over a place pick and adding waypoints, never changes the route
+    assert.equal(toolFor(true, true, false, true), 'drift');
+    assert.equal(clickAction('drift', true, true), 'pick');
+    assert.match(toolNote('drift'), /does not add a waypoint/);
 });
 
 test('settings registry: 16 groups, each with a title, an icon and one component in SettingsGroup', () => {

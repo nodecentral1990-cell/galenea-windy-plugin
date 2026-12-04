@@ -11,9 +11,10 @@ import { toolFor, toolNote, type MapTool } from '../lib/mapTool';
 import { addMode, phone } from '../state';
 import { cancelPick, picking } from './placeJob';
 import { cancelDatumPick, sarPicking } from './sarJob';
+import { cancelDriftPick, driftPicking } from './driftPick';
 
 /** What a click on the map does now */
-export const mapTool: Readable<MapTool> = derived([addMode, picking, sarPicking], ([$a, $p, $d]) => toolFor($a, $p, $d));
+export const mapTool: Readable<MapTool> = derived([addMode, picking, sarPicking, driftPicking], ([$a, $p, $d, $r]) => toolFor($a, $p, $d, !!$r));
 
 let el: HTMLDivElement | null = null;
 let stop: (() => void) | null = null;
@@ -21,6 +22,7 @@ let stop: (() => void) | null = null;
 function endTool(): void {
     const t = get(mapTool);
     if (t === 'datum') cancelDatumPick();
+    else if (t === 'drift') cancelDriftPick();
     else if (t === 'place') cancelPick();
     else if (t === 'waypoint') addMode.set(false);
     logEvent('click', `Map tool ended: ${t}`);
@@ -51,8 +53,8 @@ function show(tool: MapTool): void {
         }
         (el.firstChild as HTMLElement).textContent = `${text} · Esc to stop`;
         const b = el.lastChild as HTMLButtonElement;
-        b.textContent = tool === 'place' || tool === 'datum' ? 'Cancel' : 'Done';
-        b.title = tool === 'datum' ? 'Stop picking the datum' : tool === 'place' ? 'Stop picking a place' : 'Stop adding waypoints';
+        b.textContent = tool === 'place' || tool === 'datum' || tool === 'drift' ? 'Cancel' : 'Done';
+        b.title = tool === 'datum' ? 'Stop picking the datum' : tool === 'drift' ? 'Stop picking the position' : tool === 'place' ? 'Stop picking a place' : 'Stop adding waypoints';
         el.dataset.tool = tool;
     } catch {
         /* the tool still works without its note */

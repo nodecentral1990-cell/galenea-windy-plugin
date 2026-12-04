@@ -59,6 +59,7 @@
     import { mapLayer, shipGlyphFn, shipNow } from './windy/mapKeeperState';
     import { startMapToolNote, stopMapToolNote } from './windy/mapToolNote';
     import { hideMarker, loadPlace, pickAt, setPoint, showMarker } from './windy/placeJob';
+    import { driftPickAt } from './windy/driftPick';
     import { startPlaces, stopPlaces } from './windy/placesLayer';
     import { setRingCenter, startRangeRings, stopRangeRings } from './windy/rangeRingsLayer';
     import { startDriftLayer, stopDriftLayer } from './windy/driftLayer';
@@ -167,7 +168,7 @@
                     store.set('timestamp', time);
                 },
                 pick(lat, lon) {
-                    return sarPickAt(lat, lon) || pickAt(lat, lon);
+                    return sarPickAt(lat, lon) || driftPickAt(lat, lon) || pickAt(lat, lon);
                 },
                 onMapClick(lat, lon) {
                     if (!get(addMode)) return;

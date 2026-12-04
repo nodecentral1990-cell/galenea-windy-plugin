@@ -12,6 +12,13 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
     {
+        version: '0.41.0',
+        date: '2026-12-04',
+        notes: [
+            'Drift: "Pick on the map" next to My position (GPS) and Map centre: click it, then click the map where the ship is stopped, and the position fills in. While drifting, "Pick the position on the map" does the same for a position update (check the time, then press Update position). The click never adds a waypoint; Esc or Cancel stops it. On computers only: on a phone Windy hides the map while the plugin is open.',
+        ],
+    },
+    {
         version: '0.40.0',
         date: '2026-12-02',
         notes: [

@@ -1908,6 +1908,31 @@ async function go(page, name) {
         const ctime = Array.from({ length: 9 * 24 }, (_, i) => tc0 + i * H);
         const curFake = route => route.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify({ hourly_units: { ocean_current_velocity: 'km/h' }, hourly: { time: ctime, ocean_current_velocity: ctime.map(() => 4.63), ocean_current_direction: ctime.map(() => 180) } }) });
         await page.route(/marine-api\.open-meteo\.com/, curFake);
+        // Pick on the map (owner, 2026-12-03): one click on the bare map fills the position, adds no waypoint
+        {
+            const wpsBefore = await page.evaluate(() => JSON.parse(localStorage.getItem('windy-plugin-passage-plan:v1')).route.waypoints.length);
+            await card.locator('[data-g="drift-pick"]').click();
+            const note = (await page.locator('.pp-maptool').innerText().catch(() => '')) || '';
+            const spot = await page.evaluate(() => {
+                const m = window.__map;
+                const box = m.getContainer().getBoundingClientRect();
+                for (const fx of [0.5, 0.4, 0.6, 0.3, 0.7]) for (const fy of [0.5, 0.35, 0.65, 0.25, 0.75]) {
+                    const x = box.left + box.width * fx, y = box.top + box.height * fy;
+                    const el = document.elementFromPoint(x, y);
+                    if (el && m.getContainer().contains(el) && !el.closest('.leaflet-marker-icon, .leaflet-interactive, .pp-maptool')) {
+                        const ll = m.containerPointToLatLng([x - box.left, y - box.top]);
+                        return { x, y, lat: ll.lat, lon: ll.lng };
+                    }
+                }
+                return null;
+            });
+            if (spot) await page.mouse.click(spot.x, spot.y);
+            await page.waitForTimeout(300);
+            const pis = card.locator('.pi');
+            const degLat = Number(await pis.nth(0).locator('input.deg').inputValue().catch(() => 'NaN'));
+            const wpsAfter = await page.evaluate(() => JSON.parse(localStorage.getItem('windy-plugin-passage-plan:v1')).route.waypoints.length);
+            ok(/ship's position on the map/.test(note) && spot && Math.abs(degLat - Math.trunc(Math.abs(spot.lat))) <= 1 && wpsAfter === wpsBefore && (await page.locator('.pp-maptool').count()) === 0, `Drift: "Pick on the map", one click fills the position (${spot ? spot.lat.toFixed(2) : '?'} → ${degLat}°), no waypoint added, note gone`);
+        }
         await setPos(45, 0, 'N', 30, 0, 'W');
         await card.locator('[data-g="drift-start"]').click();
         await page.waitForFunction(() => document.querySelectorAll('.pp-drift-dot').length > 10, null, { timeout: 15000 }).catch(() => {});
