@@ -64,7 +64,9 @@
     import { setRingCenter, startRangeRings, stopRangeRings } from './windy/rangeRingsLayer';
     import { startDriftLayer, stopDriftLayer } from './windy/driftLayer';
     import { startSarLayer, stopSarLayer } from './windy/sarLayer';
-    import { sarPickAt, setDatum } from './windy/sarJob';
+    import { startShipGps, stopShipGps } from './windy/shipGps';
+    import { startShipGpsLayer, stopShipGpsLayer } from './windy/shipGpsLayer';
+    import { sarPickAt, sarResult, sarState, setDatum } from './windy/sarJob';
     import { ensureGeoData } from './windy/geoDataLoad';
     import { startDriftClock, stopDriftClock } from './windy/driftJob';
     import { startRollChart, stopRollChart } from './windy/rollChart';
@@ -123,6 +125,11 @@
         logEvent('click', 'Right-click on the map: SAR datum here');
     }
 
+    function hideSarPattern() {
+        sarState.update(s => ({ ...s, shown: false }));
+        logEvent('click', 'Right-click on the map: SAR pattern hidden');
+    }
+
     onMount(() => {
         safe('Look', () => (uninstallTheme = installTheme()));
         safe('Activity log', startLogging);
@@ -139,6 +146,8 @@
         safe('Drift on the map', startDriftLayer);
         safe('Drift clock', startDriftClock);
         safe('SAR search pattern on the map', startSarLayer);
+        safe("Ship's GPS on the map", startShipGpsLayer);
+        safe("Ship's GPS link", () => void startShipGps(false).catch(() => {}));
         safe('Place marker', showMarker);
         safe('Weather area on the map', startAreaLayer);
         safe('Weather by itself', startAutoWeather);
@@ -210,6 +219,8 @@
                         { label: 'Tides here', action: () => placeHere(lat, lon, 'tides') },
                         { label: 'Add waypoint here (at the end of the route)', action: () => appendWaypoint(lat, lon) },
                         { label: 'SAR datum here', action: () => sarDatumHere(lat, lon) },
+                        // owner, 2026-12-06: take the SAR pattern off the map from the map itself (panel open or closed)
+                        ...(get(sarState).shown && get(sarResult) ? [{ label: 'Hide the SAR search pattern', action: () => hideSarPattern() }] : []),
                     ]);
                 },
                 legClickInserts: () => get(legClickInserts),
@@ -241,6 +252,7 @@
             ['Drift', stopDriftLayer],
             ['Drift clock', stopDriftClock],
             ['SAR', stopSarLayer],
+            ["Ship's GPS", () => (stopShipGpsLayer(), stopShipGps())],
             ['Weather by itself', stopAutoWeather],
             ['Weather area', stopAreaLayer],
             ['Place marker', hideMarker],

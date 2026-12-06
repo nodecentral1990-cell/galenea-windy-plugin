@@ -27,6 +27,8 @@
         <SpeedPlanSettings />
     {:else if id === 'drift'}
         <DriftSettings />
+    {:else if id === 'shipgps'}
+        <ShipGpsSettings />
     {:else if id === 'sar'}
         <SarSettings />
     {:else if id === 'updates'}
@@ -51,6 +53,7 @@
     import SpeedPlanSettings from './SpeedPlanSettings.svelte';
     import DriftSettings from './DriftSettings.svelte';
     import SarSettings from './SarSettings.svelte';
+    import ShipGpsSettings from './ShipGpsSettings.svelte';
     import UpdateSettings from './UpdateSettings.svelte';
     import LogSettings from './LogSettings.svelte';
 

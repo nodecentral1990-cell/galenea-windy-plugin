@@ -33,6 +33,7 @@
 <svelte:window on:keydown={e => e.key === 'Escape' && $picking && cancelPick()} />
 
 <script lang="ts">
+    import { getPosition } from '../windy/shipGps';
     import Hint from './base/Hint.svelte';
     import Icon from './base/Icon.svelte';
     import PlacePicker, { type Place } from './PlacePicker.svelte';
@@ -59,18 +60,14 @@
         placePoint.update(x => (x ? { ...x, name: v.trim() } : x));
     }
     function gps() {
-        if (!navigator.geolocation) {
-            placeStatus.set('This browser cannot give its position.');
-            return;
-        }
-        placeStatus.set('Asking the browser for your position…');
-        navigator.geolocation.getCurrentPosition(
+        placeStatus.set('Asking for your position…');
+        // the ship's GPS (NMEA) when it is on and fresh, else this device's location (owner, 2026-12-06)
+        getPosition().then(
             pos => {
-                setPoint(pos.coords.latitude, pos.coords.longitude);
+                setPoint(pos.lat, pos.lon);
                 loadPlace();
             },
-            err => placeStatus.set(`Position not available: ${err.message || 'refused'}.`),
-            { enableHighAccuracy: true, timeout: 15000, maximumAge: 60000 },
+            err => placeStatus.set(`Position not available: ${(err as Error).message || 'refused'}.`),
         );
     }
 </script>

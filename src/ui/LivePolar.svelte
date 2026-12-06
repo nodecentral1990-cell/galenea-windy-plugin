@@ -4,7 +4,7 @@
 <div class="lv">
     <div class="g-row">
         {#if !watching}
-            <button class="pp-btn g-btn--primary" on:click={startGps}><Icon name="crosshair" size={15} /> Start live (GPS)</button>
+            <button class="pp-btn g-btn--primary" data-g="live-start" on:click={startGps}><Icon name="crosshair" size={15} /> {useShip ? "Start live (ship's GPS)" : 'Start live (GPS)'}</button>
         {:else}
             <button class="pp-btn" on:click={stopGps}><Icon name="stop" size={14} /> Stop</button>
         {/if}
@@ -19,10 +19,10 @@
     {#if fix}
         <div class="lv__fix">
             <b class="mono">{fmtPos(fix.lat, fix.lon)}</b>
-            <span>GPS {fmtTime(fix.t)} UTC · ±{fix.acc.toFixed(0)} m{fix.sog != null ? ` · SOG ${fix.sog.toFixed(1)} kn` : ''}{fix.cog != null ? ` · COG ${deg(fix.cog)}` : ''}</span>
+            <span>{fromShip ? "Ship's GPS (NMEA)" : 'GPS'} {fmtTime(fix.t)} UTC{fix.acc >= 0 ? ` · ±${fix.acc.toFixed(0)} m` : ''}{fix.hdg != null ? ` · HDG ${deg(fix.hdg)} (gyro, used)` : ''}{fix.sog != null ? ` · SOG ${fix.sog.toFixed(1)} kn` : ''}{fix.cog != null ? ` · COG ${deg(fix.cog)}` : ''}</span>
         </div>
     {:else if watching}
-        <div class="g-status">Waiting for a GPS position…</div>
+        <div class="g-status">{fromShip ? "Waiting for the ship's GPS (Settings → Ship's GPS shows the link)…" : 'Waiting for a GPS position…'}</div>
     {/if}
     <div class="grid">
         <label
@@ -71,12 +71,15 @@
     import { checkLimits, fmtRun, rollPeriodFor, sampleSeries, waveSystems, type WxPoint, type WxSeries } from '../lib/weather';
     import { flagColors, liveSettings, shipStyle, thresholds, vessel } from '../state';
     import { fetchSeries } from '../windy/forecast';
+    import { shipGps, shipGpsSettings } from '../windy/shipGps';
 
     interface Fix {
         lat: number;
         lon: number;
+        /** ± m, or -1 when not known (ship's GPS) */
         acc: number;
         sog: number | null;
+        hdg?: number | null;
         cog: number | null;
         t: number;
     }
@@ -95,8 +98,24 @@
         liveSettings.update(s => ({ ...s, heading: ((Math.round(h) % 360) + 360) % 360 }));
     }
 
+    // the ship's own GPS (NMEA, Settings → Ship's GPS) when it is set up (owner, 2026-12-06); the gyro heading too
+    $: useShip = $shipGpsSettings.mode !== 'off' && $shipGpsSettings.preferShip;
+    let fromShip = false;
+    let unsubShip: (() => void) | null = null;
     function startGps() {
         gpsError = '';
+        if (useShip) {
+            watching = true;
+            fromShip = true;
+            logEvent('click', "Motion: live from the ship's GPS started");
+            unsubShip = shipGps.subscribe(f => {
+                if (!f || f.lat == null || f.lon == null) return;
+                fix = { lat: f.lat, lon: f.lon, acc: -1, sog: f.sog, cog: f.cog, hdg: f.hdg, t: f.fixT ?? f.at };
+                if (f.hdg != null && Math.round(f.hdg) % 360 !== $liveSettings.heading) setHeading(f.hdg);
+            });
+            return;
+        }
+        fromShip = false;
         if (typeof navigator === 'undefined' || !navigator.geolocation) {
             gpsError = 'This browser or app gives no location.';
             return;
@@ -123,6 +142,8 @@
         );
     }
     function stopGps() {
+        unsubShip?.();
+        unsubShip = null;
         if (watchId != null && navigator.geolocation) navigator.geolocation.clearWatch(watchId);
         watchId = null;
         watching = false;

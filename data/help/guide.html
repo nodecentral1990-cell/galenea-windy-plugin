@@ -172,6 +172,22 @@
         and tuned.</li>
     <li>An estimate from the forecast: it is not a substitute for the watch, radar, ECDIS or your own fixes.</li>
 </ul></div></details>
+<details class="gd"><summary>Ship's GPS (NMEA): the ship's own position and gyro</summary><div class="gd__b"><ul>
+    <li>Settings → <b>Ship's GPS (NMEA)</b>. Then Motion → Live, the "My position" buttons (Drift, SAR, Port weather) and a
+        small yellow ship on the map use the ship's GPS (and gyro heading) instead of this phone's or computer's location.
+        It never moves the map. A position older than 30 s is not used (grey on the map).</li>
+    <li><b>COM port</b> (USB / serial GPS or multiplexer): Chrome or Edge on a computer. Choose the baud rate (usually 4800,
+        or 38400), press <b>Connect</b> and pick the port. Other browsers and some apps cannot open a COM port.</li>
+    <li><b>Network</b>: a web page cannot read TCP or UDP. Use a <b>Signal K</b> server (address like
+        ws://localhost:3000/signalk/v1/stream?subscribe=self) or the small Passagewise <b>NMEA bridge</b> for a TCP stream
+        (for example 127.0.0.1:10110) or UDP: download it and the steps from
+        <a href="https://github.com/nodecentral1990-cell/galenea-windy-plugin/tree/main/tools/nmea-bridge" target="_blank" rel="noopener">the public code page, tools/nmea-bridge</a>
+        (needs Node.js). Then Source <b>Network</b>, address <b>ws://localhost:10111</b>, Connect. Only addresses on this
+        computer (localhost / 127.0.0.1) work from windy.com; the browser may ask to allow it.</li>
+    <li>Sentences read: RMC, GGA, GLL, VTG (position, SOG, COG) and HDT, THS, HDG (heading). Wrong checksums are dropped.</li>
+    <li>Another plugin that also reads the GPS and follows the ship can fight over the map: let only one of them follow.</li>
+    <li>A planning aid: it does not replace the ECDIS or the GPS itself.</li>
+</ul></div></details>
 <details class="gd"><summary>SAR: search patterns (IAMSAR Vol. III)</summary><div class="gd__b"><ul>
     <li><b>Planning aid only.</b> Follow the SMC / OSC instructions and IAMSAR Vol. III (rules and tables here: the 2019
         edition, as in IMO MSC.1/Circ.1594; check against the edition on board).</li>

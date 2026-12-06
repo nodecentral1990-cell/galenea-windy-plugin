@@ -527,7 +527,7 @@ async function go(page, name) {
         ok((await page.locator('details[open]').count()) === 1, '"All settings" closes the other groups, so the one asked for is not lost among them');
         // Settings tab still lists every group, with search and "Used in"
         const titles = await page.locator('details > summary .st-title').allInnerTexts();
-        ok(titles.length === 16 && ['Ship particulars', 'Roll and pitch estimate', 'Speed, RPM and fuel', 'Weather limits', 'Polar diagram', 'Map display', 'Route editing', 'Weather reading', 'Nautical charts and places', 'Wave chart (your colours)', 'Route optimisation', 'Safe speed and course plan', 'Drift', 'SAR search patterns', 'Updates', 'Activity log and usage'].every(t => titles.includes(t)), 'the Settings tab still lists every group (16)');
+        ok(titles.length === 17 && ['Ship particulars', 'Roll and pitch estimate', 'Speed, RPM and fuel', 'Weather limits', 'Polar diagram', 'Map display', 'Route editing', 'Weather reading', 'Nautical charts and places', 'Wave chart (your colours)', 'Route optimisation', 'Safe speed and course plan', 'Drift', "Ship's GPS (NMEA)", 'SAR search patterns', 'Updates', 'Activity log and usage'].every(t => titles.includes(t)), 'the Settings tab still lists every group (17)');
         await page.locator('.st-search__in').fill('barred');
         await page.waitForTimeout(200);
         const found = await page.locator('details > summary .st-title').allInnerTexts();
@@ -535,7 +535,7 @@ async function go(page, name) {
         await page.screenshot({ path: `${out}/41-settings-search.png` });
         await page.locator('button[aria-label="Clear the search"]').click();
         await page.waitForTimeout(150);
-        ok((await page.locator('details > summary .st-title').count()) === 16, 'clearing the search brings all 16 groups back');
+        ok((await page.locator('details > summary .st-title').count()) === 17, 'clearing the search brings all 17 groups back');
         await page.locator('details#st-motion .st-used__link', { hasText: 'Weather → Map charts' }).click();
         await page.waitForTimeout(200);
         ok((await page.locator('nav.g-nav button.is-on').innerText()).includes('Weather') && (await page.locator('.g-shell > .g-seg button.is-on').innerText()).includes('Map charts'), '"Used in" link under a settings group goes to that screen');
@@ -1992,7 +1992,12 @@ async function go(page, name) {
         // (first wait until "Stop drift" has really been saved: its confirm box is answered a moment after the click)
         await page.waitForFunction(k => !JSON.parse(localStorage.getItem(k) || '{}').on, 'windy-plugin-passage-plan:drift', { timeout: 5000 }).catch(() => {});
         const nowMs = Date.now();
-        await page.evaluate(([k, now]) => localStorage.setItem(k, JSON.stringify({ on: true, start: { lat: 45, lon: -30, t: now - 6 * 3600e3 }, fixes: [{ lat: 45.02, lon: -29.9, t: now - 3 * 3600e3 }, { lat: 45.04, lon: -29.8, t: now - 60e3 }] })), ['windy-plugin-passage-plan:drift', nowMs]);
+        // the late save of "Stop drift" can land after this write (seen 2026-12-01 and 12-06): write it until it holds
+        for (let k = 0; k < 6; k++) {
+            await page.evaluate(([k, now]) => localStorage.setItem(k, JSON.stringify({ on: true, start: { lat: 45, lon: -30, t: now - 6 * 3600e3 }, fixes: [{ lat: 45.02, lon: -29.9, t: now - 3 * 3600e3 }, { lat: 45.04, lon: -29.8, t: now - 60e3 }] })), ['windy-plugin-passage-plan:drift', nowMs]);
+            await page.waitForTimeout(400);
+            if (await page.evaluate(key => !!JSON.parse(localStorage.getItem(key) || '{}').on, 'windy-plugin-passage-plan:drift')) break;
+        }
         await page.reload();
         await page.waitForTimeout(1500);
         await go(page, 'Drift');
@@ -2003,7 +2008,7 @@ async function go(page, name) {
         // check against real drift: how good the estimate was, and the drift log as a file
         const skill = (await page.locator('[data-g="drift-skill"]').innerText().catch(() => '')).replace(/\s+/g, ' ');
         ok(/plain estimate was .* of the real drift/.test(skill), `how good the estimate was: "${skill.slice(0, 160)}"`);
-        const [dlog] = await Promise.all([page.waitForEvent('download', { timeout: 10000 }).catch(() => null), page.locator('[data-g="drift-log"]').click()]);
+        const [dlog] = await Promise.all([page.waitForEvent('download', { timeout: 10000 }).catch(() => null), page.locator('[data-g="drift-log"]').click({ timeout: 5000 }).catch(() => {})]); // flaky step (DEBUG above): do not stop the walk
         const dHead = dlog ? require('fs').readFileSync(await dlog.path(), 'utf8').split('\n')[0] : '';
         ok(/^side,from UTC,/.test(dHead) && /wave drift kn/.test(dHead), `drift log saved as CSV: "${dHead.slice(0, 80)}…"`);
         await page.locator('[data-g="drift-card"]').screenshot({ path: `${out}/26-drift-learned.png` });
@@ -2172,10 +2177,86 @@ async function go(page, name) {
         await page.waitForTimeout(300);
         ok((await page.locator('[data-g="sar-card"] .g-fold [data-g="sar-set-num"]').count()) === 1, 'SAR gear: the SAR settings open in place');
         await page.locator('[data-g="sar-card"] .g-fold__done').first().click();
+        // owner, 2026-12-06: "Hide SAR" at the top of the tab, and right-click on the map → "Hide the SAR search pattern"
+        await page.locator('[data-g="sar-top-hide"]').click();
+        await page.waitForTimeout(300);
+        const offTop = (await page.locator('.pp-sar-num').count()) === 0;
+        await page.locator('[data-g="sar-top-show"]').click();
+        await page.waitForTimeout(400);
+        const backTop = (await page.locator('.pp-sar-num').count()) > 0;
+        await page.screenshot({ path: `${out}/63-sar-hide-top.png` });
+        ok(offTop && backTop, 'SAR: "Hide SAR" at the top takes the pattern off the map, "Show SAR" brings it back');
+        {
+            const spot = await page.evaluate(() => {
+                const m = window.__map;
+                const box = m.getContainer().getBoundingClientRect();
+                for (const fx of [0.5, 0.4, 0.6, 0.3, 0.7]) for (const fy of [0.5, 0.35, 0.65, 0.25, 0.75]) {
+                    const x = box.left + box.width * fx, y = box.top + box.height * fy;
+                    const el = document.elementFromPoint(x, y);
+                    if (el && m.getContainer().contains(el) && !el.closest('.leaflet-marker-icon, .leaflet-interactive')) return { x, y };
+                }
+                return null;
+            });
+            if (spot) await page.mouse.click(spot.x, spot.y, { button: 'right' });
+            await page.waitForTimeout(300);
+            const item = page.locator('.pp-menu__item', { hasText: 'Hide the SAR search pattern' });
+            await page.screenshot({ path: `${out}/64-sar-hide-rightclick.png` });
+            const had = (await item.count()) === 1;
+            if (had) await item.click();
+            else await page.keyboard.press('Escape');
+            await page.waitForTimeout(300);
+            ok(had && (await page.locator('.pp-sar-num').count()) === 0 && (await page.locator('[data-g="sar-top-show"]').count()) === 1, 'SAR: right-click on the map → "Hide the SAR search pattern" takes it off');
+            await page.locator('[data-g="sar-top-show"]').click();
+            await page.waitForTimeout(300);
+        }
         // off the map again for the rest of the walk
         await page.locator('[data-g="sar-result"] button', { hasText: 'Hide from the map' }).click();
         await page.waitForTimeout(300);
         ok((await page.locator('.pp-sar-num').count()) === 0, 'Hide from the map takes the pattern off');
+    }
+
+    // Ship's GPS (NMEA) (owner, 2026-12-06: "also do the nmea"): a made-up GPS on TCP → the NMEA bridge → WebSocket → plugin
+    {
+        const { spawn } = require('child_process');
+        const fake = spawn(process.execPath, ['-e', `
+            const cs = b => { let x = 0; for (let i = 1; i < b.length; i++) x ^= b.charCodeAt(i); return b + '*' + x.toString(16).toUpperCase().padStart(2, '0'); };
+            require('net').createServer(s => { const t = setInterval(() => { try { s.write(cs('$GPRMC,101500,A,1613.842,N,06132.553,W,12.1,275.0,061226,,') + '\\r\\n' + cs('$HEHDT,280.0,T') + '\\r\\n'); } catch {} }, 300); s.on('close', () => clearInterval(t)); s.on('error', () => {}); }).listen(10130, '127.0.0.1');`], { stdio: 'ignore' });
+        const bridge = spawn(process.execPath, [path.join(__dirname, '../../tools/nmea-bridge/nmea-bridge.mjs'), '--tcp', '127.0.0.1:10130', '--ws', '10131'], { stdio: 'ignore' });
+        try {
+            await page.waitForTimeout(800);
+            const d = await settings("Ship's GPS (NMEA)");
+            await d.locator('[data-g="shipgps-mode"]').selectOption('ws');
+            await d.locator('[data-g="shipgps-url"]').fill('ws://localhost:10131');
+            await d.locator('[data-g="shipgps-connect"]').click();
+            const got = await page.waitForFunction(() => /16°13\.8\d*'N/.test(document.querySelector('[data-g="shipgps-fix"]')?.textContent || ''), null, { timeout: 15000 }).then(() => true).catch(() => false);
+            const fixTxt = (await d.locator('[data-g="shipgps-fix"]').innerText().catch(() => '')) || '';
+            await d.scrollIntoViewIfNeeded().catch(() => {});
+            await page.screenshot({ path: `${out}/60-ship-gps-settings.png` });
+            ok(got && /SOG 12\.1 kn/.test(fixTxt) && /COG 275°/.test(fixTxt) && /HDG 280°/.test(fixTxt), `Ship's GPS: NMEA over TCP → bridge → plugin: position, SOG, COG, heading (${fixTxt.replace(/\s+/g, ' ').slice(0, 90)})`);
+            await page.waitForTimeout(2500);
+            await page.evaluate(() => { const g = document.querySelector('.pp-shipgps'); if (g) { const r = g.getBoundingClientRect(); const m = window.__map; m.panTo(m.containerPointToLatLng([r.left + 13 - m.getContainer().getBoundingClientRect().left, r.top + 13 - m.getContainer().getBoundingClientRect().top]), { animate: false }); } });
+            await page.waitForTimeout(2500);
+            await page.screenshot({ path: `${out}/61-ship-gps-on-map.png` });
+            ok((await page.locator('.pp-shipgps').count()) === 1 && /GPS 10:15:00 UTC · 12\.1 kn/.test((await page.locator('.pp-shipgps').innerText().catch(() => '')) || ''), "Ship's GPS: own-ship symbol on the map with the fix time and SOG");
+            await page.locator('nav.g-nav button', { hasText: 'Motion' }).click();
+            await page.locator('.g-shell > .g-seg button', { hasText: 'Live' }).click();
+            await page.waitForTimeout(300);
+            const lbl = (await page.locator('[data-g="live-start"]').innerText().catch(() => '')) || '';
+            await page.locator('[data-g="live-start"]').click();
+            await page.waitForTimeout(1200);
+            const live = (await page.locator('.lv__fix').innerText().catch(() => '')) || '';
+            const hdgBox = await page.locator('.lv .grid input[type="number"]').first().inputValue().catch(() => '');
+            await page.screenshot({ path: `${out}/62-live-ship-gps.png` });
+            ok(/ship's GPS/.test(lbl) && /Ship's GPS \(NMEA\)/.test(live) && hdgBox === '280', `Motion → Live uses the ship's GPS and the gyro heading (${live.replace(/\s+/g, ' ').slice(0, 70)}; heading ${hdgBox})`);
+            await page.locator('.lv button', { hasText: 'Stop' }).click().catch(() => {});
+            const d2 = await settings("Ship's GPS (NMEA)");
+            await d2.locator('[data-g="shipgps-mode"]').selectOption('off');
+            await page.waitForTimeout(2500);
+            ok((await page.locator('.pp-shipgps').count()) === 0, "Ship's GPS off: the symbol leaves the map");
+        } finally {
+            fake.kill();
+            bridge.kill();
+        }
     }
 
     // Updates: newer version found, one-click install through Windy, or the manual steps

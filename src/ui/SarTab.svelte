@@ -9,6 +9,8 @@
         <span class="g-card__title">Search patterns (SAR)</span>
         <Hint title="Search patterns (IAMSAR Vol. III)">{@html HINT_MAIN}</Hint>
         <Gear host="sar" chips={[{ id: 'sar' }]} />
+        <!-- owner, 2026-12-06: "Hide SAR" at the top, so the pattern comes off the map without scrolling -->
+        {#if r}<div class="g-card__actions"><button type="button" class="g-btn g-btn--s" data-g={$sarState.shown ? 'sar-top-hide' : 'sar-top-show'} title={$sarState.shown ? 'Take the search pattern, the datum and its drift off the map (all kept: Show brings them back)' : 'Draw the search pattern on the map'} on:click|stopPropagation={() => ($sarState.shown ? hideMap() : showMap())}>{@html ic($sarState.shown ? 'eyeOff' : 'map')} {$sarState.shown ? 'Hide SAR' : 'Show SAR'}</button></div>{/if}
     </div>
     <SettingsFold host="sar" />
     <p class="g-status g-status--warn sar-aid" data-g="sar-aid">{@html ic("warn")} Planning aid only. Follow the SMC / OSC instructions and IAMSAR Vol. III. Times UTC.</p>
@@ -182,6 +184,7 @@
             .join('');
     const RADAR_HTML = RADAR_RANGES.map(x => `<span class="sar-rr">${x.label}</span>${[x.h15, x.h30].map(v => `<button type="button" class="g-btn g-btn--s" data-act="rd" data-v="${v}">${v} NM</button>`).join('')}`).join('');
     import { IMMEDIATE_RADIUS_NM, LEEWAY_OBJECTS, RADAR_RANGES, SAR_PATTERNS } from '../lib/sar';
+    import { getPosition } from '../windy/shipGps';
     import { PATHS } from './base/Icon.svelte';
     import { fmtDuration, fmtPos, fmtTime } from '../lib/format';
     import { choiceOf, unitTitle, type SarFileChoice } from '../lib/sarExport';
@@ -384,7 +387,7 @@
             return;
         }
         if (a === 'show') showMap();
-        if (a === 'hide') $sarState.shown = false;
+        if (a === 'hide') hideMap();
         if (a === 'use') useRoute();
         if (a === 'set') save(null);
         if (a === 'pdf') savePdf();
@@ -428,10 +431,10 @@
             }
             if (id === 'gps') {
                 msg = 'Asking for the position…';
-                navigator.geolocation.getCurrentPosition(
-                    g => here(g.coords.latitude, g.coords.longitude, Date.now(), `GPS (± ${Math.round(g.coords.accuracy)} m), now`),
-                    e => (msg = `No GPS position: ${e.message || 'not allowed'}.`),
-                    { enableHighAccuracy: true, timeout: 20000 },
+                // the ship's GPS (NMEA) when it is on and fresh, else this device's location (owner, 2026-12-06)
+                getPosition().then(
+                    g => here(g.lat, g.lon, Date.now(), `${g.words}, now`),
+                    e => (msg = `No GPS position: ${(e as Error).message || 'not allowed'}.`),
                 );
             }
         } catch {
@@ -454,6 +457,10 @@
     function useSquare(side: number) {
         const v = Math.round(side * 10) / 10;
         sarState.update(s => ({ ...s, inp: { ...s.inp, areaAlong: v, areaAcross: v, ...(s.inp.pattern === 'PS' && s.inp.ships > 1 ? { multi: 'subareas' as const } : {}) } }));
+    }
+    function hideMap() {
+        $sarState.shown = false;
+        logEvent('sar', 'SAR pattern hidden from the map');
     }
     function showMap() {
         $sarState.shown = true;

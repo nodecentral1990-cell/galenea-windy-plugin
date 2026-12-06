@@ -338,7 +338,7 @@ async function run(browser, W, H, out) {
         await page.locator('[data-g="sar-pattern"]').selectOption('SS'); await page.waitForTimeout(200);
     }
     await nav('Settings'); await page.waitForTimeout(200); await shot('p10-settings'); await noSideScroll('Settings'); await scan('Settings');
-    ok((await page.locator('details > summary .st-title').count()) === 16 && (await page.locator('.st-search__in').count()) === 1, 'Settings on the phone: search box and all 16 groups');
+    ok((await page.locator('details > summary .st-title').count()) === 17 && (await page.locator('.st-search__in').count()) === 1, 'Settings on the phone: search box and all 17 groups');
     await page.locator('details summary', { hasText: 'Ship particulars' }).click();
     await page.waitForTimeout(200); await shot('p11-ship'); await noSideScroll('Settings → Ship particulars');
     // every settings group open: no sideways scrolling, touch targets, 16 px boxes; then the way out of this long list

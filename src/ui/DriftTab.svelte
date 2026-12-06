@@ -219,6 +219,7 @@
     import { addFix, driftAt, driftLogRows, driftLogText, driftMotion, driftBusy, driftResult, driftSession, driftSettings, driftStatus, driftWx, driftWxAt, getDriftWeather, removeLastFix, startDrift, stopDrift } from '../windy/driftJob';
     import { SIDE_COLOR, SIDE_NAME, fitDrift, fitWhenReady } from '../windy/driftLayer';
     import { cancelDriftPick, driftPicked, driftPicking, startDriftPick, type DriftPickFor } from '../windy/driftPick';
+    import { getPosition } from '../windy/shipGps';
 
     let lat: number | null = null;
     let lon: number | null = null;
@@ -285,18 +286,15 @@
     }
     function gps(done: (la: number, lo: number) => void) {
         msg = 'Asking for the position…';
-        try {
-            navigator.geolocation.getCurrentPosition(
-                g => {
-                    done(g.coords.latitude, g.coords.longitude);
-                    msg = `GPS position (± ${Math.round(g.coords.accuracy)} m).`;
-                },
-                e => (msg = `No GPS position: ${e.message || 'not allowed'}.`),
-                { enableHighAccuracy: true, timeout: 20000 },
-            );
-        } catch {
-            msg = 'This device gives no position.';
-        }
+        // the ship's GPS (NMEA) when it is on and fresh, else this device's location (owner, 2026-12-06)
+        getPosition().then(
+            g => {
+                done(g.lat, g.lon);
+                msg = `Position from ${g.words}.`;
+                if (g.hdg != null && hdg == null) hdg = Math.round(g.hdg);
+            },
+            e => (msg = `No GPS position: ${(e as Error).message || 'not allowed'}.`),
+        );
     }
     const fromGps = () =>
         gps((a, b) => {
@@ -346,23 +344,18 @@
     }
     function updateNowGps() {
         msg = 'Asking for the position…';
-        try {
-            navigator.geolocation.getCurrentPosition(
-                g => {
-                    addFix({ lat: g.coords.latitude, lon: g.coords.longitude, t: Date.now(), heading: fHdg != null && isFinite(fHdg) ? ((fHdg % 360) + 360) % 360 : null });
-                    msg = `Position updated from GPS (± ${Math.round(g.coords.accuracy)} m): the prediction runs from here.`;
-                    fHdg = null;
-                },
-                e => {
-                    msg = `No GPS position (${e.message || 'not allowed'}): type it below.`;
-                    typeOpen = true;
-                },
-                { enableHighAccuracy: true, timeout: 20000 },
-            );
-        } catch {
-            msg = 'This device gives no position: type it below.';
-            typeOpen = true;
-        }
+        getPosition().then(
+            g => {
+                const h = fHdg != null && isFinite(fHdg) ? ((fHdg % 360) + 360) % 360 : g.hdg;
+                addFix({ lat: g.lat, lon: g.lon, t: Date.now(), heading: h });
+                msg = `Position updated from ${g.words}: the prediction runs from here.`;
+                fHdg = null;
+            },
+            e => {
+                msg = `No GPS position (${(e as Error).message || 'not allowed'}): type it below.`;
+                typeOpen = true;
+            },
+        );
     }
     function fix() {
         if (fLat == null || fLon == null) return;

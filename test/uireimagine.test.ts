@@ -29,9 +29,9 @@ test('map tool: picking a place wins over adding waypoints and over a click on a
     assert.match(toolNote('drift'), /does not add a waypoint/);
 });
 
-test('settings registry: 16 groups, each with a title, an icon and one component in SettingsGroup', () => {
-    assert.equal(SETTINGS_GROUPS.length, 16);
-    assert.equal(new Set(SETTINGS_GROUPS.map(g => g.id)).size, 16);
+test('settings registry: 17 groups, each with a title, an icon and one component in SettingsGroup', () => {
+    assert.equal(SETTINGS_GROUPS.length, 17);
+    assert.equal(new Set(SETTINGS_GROUPS.map(g => g.id)).size, 17);
     const src = readFileSync(new URL('../src/ui/settings/SettingsGroup.svelte', import.meta.url), 'utf8');
     for (const g of SETTINGS_GROUPS) {
         assert.ok(g.title && g.icon && g.short && g.hint, g.id);
@@ -49,7 +49,7 @@ test('settings search: finds groups by a word in their title, parts or search wo
         searchGroups('barred').map(g => g.id),
         ['speed'],
     );
-    assert.equal(searchGroups('').length, 16);
+    assert.equal(searchGroups('').length, 17);
     assert.ok(searchGroups('roll period').some(g => g.id === 'motion'));
     assert.ok(searchGroups('colour').some(g => g.id === 'wavechart') && searchGroups('colour').some(g => g.id === 'map'));
     assert.equal(searchGroups('zzzz').length, 0);

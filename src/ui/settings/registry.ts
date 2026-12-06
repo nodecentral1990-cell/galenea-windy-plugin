@@ -173,6 +173,16 @@ export const SETTINGS_GROUPS: SettingsGroupInfo[] = [
         usedIn: [S.drift],
     },
     {
+        id: 'shipgps',
+        icon: 'crosshair',
+        short: "Ship's GPS",
+        title: "Ship's GPS (NMEA)",
+        hint: 'the ship\'s own GPS and gyro from a COM port or the network, instead of this device\'s location',
+        words: 'nmea gps gnss com serial port usb tcp udp websocket signal k signalk bridge multiplexer gyro heading hdt rmc gga position live own ship 10110 opencpn',
+        parts: {},
+        usedIn: [S.motion, S.drift],
+    },
+    {
         id: 'sar',
         icon: 'lifebuoy',
         short: 'SAR',
