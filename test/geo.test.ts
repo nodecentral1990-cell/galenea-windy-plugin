@@ -59,3 +59,34 @@ test('polyline keeps longitudes continuous across 180', () => {
     for (let i = 1; i < pts.length; i++) assert.ok(Math.abs(pts[i][1] - pts[i - 1][1]) < 5);
     near(pts[pts.length - 1][1], 200, 1e-6);
 });
+
+test('great circle legs (Vincenty) agree with Karney\'s geographiclib to well under a metre', async () => {
+    const gl = await import('geographiclib-geodesic');
+    const { Geodesic } = ((gl as unknown as { default?: typeof gl }).default ?? gl) as typeof gl;
+    const geod = Geodesic.WGS84;
+    // a fixed pseudo-random set (same every run): positions up to 80° N / S, legs of any length short of opposite points
+    let seed = 12345;
+    const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+    let worstD = 0, worstC = 0, worstP = 0, n = 0;
+    while (n < 3000) {
+        const a = { lat: rnd() * 160 - 80, lon: rnd() * 360 - 180 };
+        const b = { lat: rnd() * 160 - 80, lon: rnd() * 360 - 180 };
+        const ref = geod.Inverse(a.lat, a.lon, b.lat, b.lon);
+        if ((ref.s12 ?? 0) > 19_000_000) continue; // nearly opposite: no real leg
+        n++;
+        const g = legGeometry(a, b, 'GC');
+        worstD = Math.max(worstD, Math.abs(g.distNm * 1852 - (ref.s12 ?? 0)));
+        worstC = Math.max(worstC, Math.abs(((g.course - (ref.azi1 ?? 0) + 540) % 360) - 180));
+        const half = g.pointAt(g.distNm / 2);
+        const line = geod.InverseLine(a.lat, a.lon, b.lat, b.lon);
+        const p = line.Position((ref.s12 ?? 0) / 2);
+        const back = geod.Inverse(half.lat, half.lon, p.lat2 ?? 0, p.lon2 ?? 0);
+        worstP = Math.max(worstP, back.s12 ?? 0);
+    }
+    assert.ok(worstD < 0.01, `distance off by ${worstD} m`);
+    assert.ok(worstC < 1e-6, `course off by ${worstC}°`);
+    assert.ok(worstP < 0.01, `half-way point off by ${worstP} m`);
+    // a well-known case: same point, and along the equator
+    assert.equal(legGeometry({ lat: 10, lon: 20 }, { lat: 10, lon: 20 }, 'GC').distNm, 0);
+    assert.ok(Math.abs(legGeometry({ lat: 0, lon: 0 }, { lat: 0, lon: 1 }, 'GC').distNm - (6378137 * Math.PI) / 180 / 1852) < 1e-6);
+});

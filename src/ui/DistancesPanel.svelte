@@ -48,11 +48,42 @@
         </div>
         <div class="g-row ds-actions">
             <button class="g-btn g-btn--s" on:click={() => show([...sel].length ? [...sel] : rows.map((_, i) => i))}><Icon name="map" size={14} /> Show on map</button>
-            <button class="g-btn g-btn--s" disabled={sel.size !== 1 || !rows[[...sel][0]]?.sea} on:click={makeRoute} title="Make a new route along the sea lanes for the selected row (then check it on ECDIS)"><Icon name="route" size={14} /> Make a route of it</button>
+            <button class="g-btn g-btn--s g-btn--primary" data-g="route-options" disabled={sel.size !== 1 || !rows[[...sel][0]]?.sea} on:click={buildOptions} title="Routes for the selected row: the shortest and the other ways (e.g. Suez or round the Cape), on the map, in Compare, as your route"><Icon name="route" size={14} /> Route options</button>
             <button class="g-btn g-btn--s g-btn--danger" disabled={!sel.size} on:click={del}><Icon name="trash" size={14} /> Delete ({sel.size})</button>
             <button class="g-btn g-btn--s g-btn--ghost" on:click={clearMap}><Icon name="eyeOff" size={14} /> Clear map</button>
         </div>
         <div class="pp-note">Tick, or Ctrl/⌘-click, to select several. Map: <span class="k k--gc">GC</span> dashed · <span class="k k--rl">RL</span> dotted · <span class="k k--sea">sea lanes</span> solid.</div>
+        {#if opt}
+            <!-- Route builder (owner, 2026-12-06: "make a route also from that pilot to pilot station ... option to take various option
+                 like suez or cape of good hope ... weather routing ... save that route in any format for ecdis ... compare") -->
+            <div class="ds-opt" data-g="route-builder">
+                <h4>Route options: {opt.a.name} → {opt.b.name}</h4>
+                <div class="ds-pil">
+                    <span>Start at pilot station (optional)</span><PositionInput kind="lat" value={pil.sLat} on:change={e => setPil('sLat', e.detail)} /><PositionInput kind="lon" value={pil.sLon} on:change={e => setPil('sLon', e.detail)} />
+                    <span>End at pilot station (optional)</span><PositionInput kind="lat" value={pil.eLat} on:change={e => setPil('eLat', e.detail)} /><PositionInput kind="lon" value={pil.eLon} on:change={e => setPil('eLon', e.detail)} />
+                </div>
+                <div class="ds-ol" data-g="route-options-table">
+                    {#each opt.list as o, i}
+                        <label class="ds-o" class:on={optSel.has(i)} class:ds-arc={o.arctic}>
+                            <input type="checkbox" checked={optSel.has(i)} on:change={() => (optSel = new Set(optSel.has(i) ? [...optSel].filter(x => x !== i) : [...optSel, i]))} />
+                            <span title="Along the lanes {o.route.distNm.toFixed(0)} nm; the route as plotted {o.wp.nm.toFixed(0)} nm"><b>{o.label}</b> · {o.wp.nm.toFixed(0)} nm · {(o.wp.nm / speed / 24).toFixed(1)} days @ {speed} kn · {o.wp.pts.length} WP<small>{o.route.via.join(' · ') || 'open sea'}</small>{#if o.wp.landLegs}<small class="ds-land" data-g="route-option-land">{o.wp.landLegs} leg{o.wp.landLegs > 1 ? 's' : ''} still touch land on the coarse land map (narrows or a port approach?): check on the ECDIS</small>{/if}</span>
+                        </label>
+                    {/each}
+                </div>
+                <div class="g-row">
+                    <button class="g-btn g-btn--s" data-g="route-options-compare" disabled={!optSel.size} on:click={toCompare} title="Each ticked option goes on the map in its own colour and into Optimise → Compare (weather, fuel, ETA side by side)"><Icon name="map" size={14} /> Map and Compare ({optSel.size})</button>
+                    <button class="g-btn g-btn--s g-btn--primary" data-g="route-options-use" disabled={optSel.size !== 1} on:click={useOption} title="Make the ticked option your route (the route there now is kept in Compare)"><Icon name="route" size={14} /> Use as my route</button>
+                </div>
+                {#if used}
+                    <div class="g-row" data-g="route-options-next">
+                        <button class="g-btn g-btn--s" on:click={() => goScreen({ tab: 'route', seg: 'waypoints' })} title="Route → Waypoints → Save: RTZ, Transas, Furuno, JRC, GPX, Excel and the other formats"><Icon name="download" size={14} /> Save for the ECDIS</button>
+                        <button class="g-btn g-btn--s" on:click={() => goScreen({ tab: 'optimise', seg: 'route' })} title="Optimise → Change the track: least fuel within your weather limits"><Icon name="bolt" size={14} /> Weather routing</button>
+                        <button class="g-btn g-btn--s" on:click={() => goScreen({ tab: 'optimise', seg: 'compare' })}><Icon name="compare" size={14} /> Compare</button>
+                    </div>
+                {/if}
+                <p class="g-status g-status--warn">Approximate, not for navigation: the way comes from a statistics network of shipping lanes; the route is then plotted on a coarse land map (6 nm squares) keeping about 12 nm off coasts and capes where there is room and mid-channel where there is not. Small islands, rocks, shoals, depths and traffic separation schemes are not in it; type the pilot stations so the ends are not inside a port. Check TSS, depths, ECA, high-risk areas and your ship's limits on the ECDIS.{opt.list.some(o => o.arctic) ? ' Arctic: ice, season, ice class, permits and escort decide; it is only listed as a distance.' : ''}</p>
+            </div>
+        {/if}
     {:else}
         <p class="pp-note">Pick two ports (type a name or UN/LOCODE, e.g. "Rotterdam" or "NLRTM"), or the start / end of your route, and press Add.</p>
     {/if}
@@ -111,7 +142,10 @@
     import Icon from './base/Icon.svelte';
     import PlacePicker, { type Place } from './PlacePicker.svelte';
     import { placesAlongRoute } from '../lib/distances';
-    import { distanceRow } from '../lib/seaNet';
+    import { distanceRow, laneWaypoints, plotRoute, seaRouteOptions, sphereNm, type SeaRouteOption } from '../lib/seaNet';
+    import { isLand, landReady } from '../lib/landMask';
+    import PositionInput from './PositionInput.svelte';
+    import { goScreen } from './nav';
     import { ensureSeaNet } from '../windy/seaNetLoad';
     import { fmtTime } from '../lib/format';
     import { logEvent } from '../lib/activityLog';
@@ -119,7 +153,7 @@
     import { writeCsv } from '../lib/formats/table';
     import { downloadFile } from './download';
     import { newRoute, newWaypoint } from '../lib/model';
-    import { placesLayers, plan, route } from '../state';
+    import { addToCompare, placesLayers, plan, route } from '../state';
     import { clearDistances, drawDistances } from '../windy/placesLayer';
     import { DIST_ROWS } from './distanceState';
 
@@ -191,47 +225,62 @@
         sel = new Set();
         clearDistances();
     }
-    function makeRoute() {
-        const i = [...sel][0];
-        const d = $DIST_ROWS[i];
-        if (!d?.row.sea) return;
-        if ($route.waypoints.length && !confirm(`Replace the route in the Waypoints view ("${$route.name}") with a route along the sea lanes from ${d.a.name} to ${d.b.name}? Save your route first if you need it.`)) return;
-        const pts = simplify(d.row.sea.path, 8);
-        const r = newRoute(`${d.a.name} – ${d.b.name}`);
-        r.waypoints = pts.map((p, k) => newWaypoint(p.lat, ((((p.lon + 180) % 360) + 360) % 360) - 180, 'RL', k === 0 ? d.a.name : k === pts.length - 1 ? d.b.name : ''));
-        r.defaultSpeed = $route.defaultSpeed;
-        route.set(r);
-        status = `New route with ${pts.length} waypoints along the sea lanes. Approximate: check and adjust it on ECDIS (traffic separation, pilot stations, depths).`;
-        statusWarn = true;
-        logEvent('distance', `Route made from the sea lanes: ${d.a.name} – ${d.b.name}, ${pts.length} waypoints`);
+    // ---- route builder (owner, 2026-12-06) ----
+    let opt: { a: { name: string; lat: number; lon: number }; b: { name: string; lat: number; lon: number }; list: (SeaRouteOption & { wp: { pts: { lat: number; lon: number }[]; landLegs: number; nm: number } })[] } | null = null;
+    let optSel = new Set<number>();
+    let used = false;
+    let pil: Record<'sLat' | 'sLon' | 'eLat' | 'eLon', number | null> = { sLat: null, sLon: null, eLat: null, eLon: null };
+    function setPil(k: keyof typeof pil, v: number | null) {
+        pil = { ...pil, [k]: v };
+        if (opt) buildOptions();
     }
-    /** Fewer points: Douglas–Peucker on a flat projection (tolerance in nm, roughly) */
-    function simplify(path: { lat: number; lon: number }[], tolNm: number): { lat: number; lon: number }[] {
-        if (path.length < 3) return path;
-        const keep = new Uint8Array(path.length);
-        keep[0] = keep[path.length - 1] = 1;
-        const xy = path.map(p => [p.lon * 60 * Math.cos((p.lat * Math.PI) / 180), p.lat * 60]);
-        const stack: [number, number][] = [[0, path.length - 1]];
-        while (stack.length) {
-            const [a, b] = stack.pop() as [number, number];
-            let best = -1;
-            let bd = tolNm;
-            const [x1, y1] = xy[a];
-            const [x2, y2] = xy[b];
-            const L = Math.hypot(x2 - x1, y2 - y1) || 1;
-            for (let k = a + 1; k < b; k++) {
-                const d = Math.abs((x2 - x1) * (y1 - xy[k][1]) - (x1 - xy[k][0]) * (y2 - y1)) / L;
-                if (d > bd) {
-                    bd = d;
-                    best = k;
-                }
-            }
-            if (best > 0) {
-                keep[best] = 1;
-                stack.push([a, best], [best, b]);
-            }
-        }
-        return path.filter((_, k) => keep[k]);
+    function buildOptions() {
+        const d = $DIST_ROWS[[...sel][0]];
+        if (!d) return;
+        const a = pil.sLat != null && pil.sLon != null ? { name: `${d.a.name} pilot`, lat: pil.sLat, lon: pil.sLon } : d.a;
+        const b = pil.eLat != null && pil.eLon != null ? { name: `${d.b.name} pilot`, lat: pil.eLat, lon: pil.eLon } : d.b;
+        // the route a ship would steer: sea room off coasts and capes, mid-channel in narrow waters, off land, few waypoints
+        // (owner, 2026-12-06: "it shouldnt pass over the islands"; "i am not happy with auto route that was generated")
+        const land = landReady() ? isLand : null;
+        const nmOf = (pts: { lat: number; lon: number }[]) => pts.reduce((t, p, k) => (k ? t + sphereNm(pts[k - 1], p) : 0), 0);
+        opt = {
+            a,
+            b,
+            list: seaRouteOptions(a, b).map(o => {
+                const wp = land ? plotRoute(o.route.path, land, 12) : laneWaypoints(o.route.path, 8, null, 12);
+                return { ...o, wp: { ...wp, nm: nmOf(wp.pts) } };
+            }),
+        };
+        optSel = new Set([0]);
+        used = false;
+        status = !opt.list.length ? 'No way along the sea lanes was found between these places.' : land ? '' : 'The land map is not loaded yet (it needs internet once): the legs were not checked against land. Try again in a moment.';
+        statusWarn = !!status;
+        logEvent('distance', `Route options ${a.name} – ${b.name}: ${opt.list.map(o => `${o.label} ${o.wp.nm.toFixed(0)} nm ${o.wp.pts.length} WP`).join('; ')}`);
+    }
+    function optRoute(o: SeaRouteOption & { wp: { pts: { lat: number; lon: number }[] } }) {
+        const pts = o.wp.pts;
+        const r = newRoute(`${opt!.a.name} – ${opt!.b.name} (${o.label})`);
+        r.waypoints = pts.map((p, k) => newWaypoint(p.lat, ((((p.lon + 180) % 360) + 360) % 360) - 180, 'RL', k === 0 ? opt!.a.name : k === pts.length - 1 ? opt!.b.name : ''));
+        r.defaultSpeed = $route.defaultSpeed;
+        return r;
+    }
+    function toCompare() {
+        if (!opt) return;
+        for (const i of optSel) addToCompare(optRoute(opt.list[i]));
+        status = `${optSel.size} option(s) on the map and in Optimise → Compare (weather, fuel and ETA side by side).`;
+        statusWarn = false;
+    }
+    function useOption() {
+        if (!opt || optSel.size !== 1) return;
+        const o = opt.list[[...optSel][0]];
+        const had = $route.waypoints.length > 0;
+        if (had) addToCompare($route);
+        const r = optRoute(o);
+        route.set(r);
+        used = true;
+        status = `Your route is now ${r.name}: ${r.waypoints.length} waypoints.${had ? ' The route there before is kept in Compare.' : ''} Next: save it for the ECDIS, or weather routing.`;
+        statusWarn = false;
+        logEvent('distance', `Route options: used ${r.name}, ${r.waypoints.length} waypoints`);
     }
     function exportRows(kind: 'xlsx' | 'csv') {
         const head = ['From', 'To', 'Great circle nm', 'Rhumb line nm', 'Sea lanes nm (approx.)', 'Via', `Days at ${speed} kn`];
@@ -243,6 +292,60 @@
 </script>
 
 <style lang="less">
+    .ds-opt {
+        margin-top: 10px;
+        border-top: 1px solid var(--g-line, #2a313a);
+        padding-top: 8px;
+        h4 {
+            margin: 0 0 6px;
+        }
+    }
+    .ds-pil {
+        display: grid;
+        grid-template-columns: auto auto auto;
+        gap: 4px 8px;
+        align-items: center;
+        font-size: 12px;
+        margin-bottom: 6px;
+    }
+    .ds-ol {
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+        margin-bottom: 6px;
+    }
+    .ds-o {
+        display: flex;
+        gap: 8px;
+        align-items: flex-start;
+        padding: 6px 8px;
+        border-radius: 8px;
+        background: var(--g-bg-2, #1b2128);
+        cursor: pointer;
+        font-size: 13px;
+        &.on {
+            outline: 1px solid var(--g-accent, #4ea1ff);
+        }
+        small {
+            display: block;
+            color: var(--g-text-2);
+            font-size: 11.5px;
+        }
+        input {
+            margin-top: 3px;
+        }
+    }
+    .ds-arc {
+        color: #ffcf73;
+    }
+    .ds-land {
+        color: #ffcf73 !important;
+    }
+    @media (max-width: 520px) {
+        .ds-pil {
+            grid-template-columns: 1fr;
+        }
+    }
     .ds-pick {
         display: grid;
         grid-template-columns: 1fr auto 1fr auto;

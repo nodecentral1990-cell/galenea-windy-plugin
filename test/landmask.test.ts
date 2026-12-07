@@ -34,3 +34,12 @@ test('water check keeps the stretch end points usable even close to the coast', 
     assert.equal(makeIsWater([marseilleQuay])(43.3, 5.37), true);
     assert.equal(makeIsWater([marseilleQuay])(48.86, 2.35), false, 'Paris still land');
 });
+
+test('land map: no false land rows round the world near 16°S (date-line fix, 2026-12-06)', () => {
+    // a ring crossing the date line (Fiji) turned the rows at 16.15°S and 16.85°S into land everywhere
+    for (const lat of [-16.15, -16.85, -16.95])
+        for (const lon of [-150, -120, -100, -38, 1.7, 60, 89, 100]) assert.equal(isLand(lat, lon), false, `${lat}, ${lon}`);
+    // Fiji itself is still land
+    assert.equal(isLand(-17.8, 178.0), true);
+    assert.equal(isLand(-16.6, 179.3), true);
+});

@@ -1,6 +1,6 @@
 // What changed in each version, shown after an update ("What's new") and in the Info tab.
 // Newest first. Add an entry with every release.
-// Only the latest version is in the plugin (Windy's ~3 MB upload limit, 2026-12-01): 0.23.0 to 0.41.0 are the data file
+// Only the latest version is in the plugin (Windy's ~3 MB upload limit, 2026-12-01): 0.23.0 to 0.42.0 are the data file
 // data/help/release-history.json (downloaded when needed, windy/helpLoad.ts), 0.22.0 and older RELEASE-HISTORY.md.
 
 export interface ReleaseNote {
@@ -12,17 +12,17 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
     {
-        version: '0.42.0',
-        date: '2026-12-06',
+        version: '0.43.0',
+        date: '2026-12-07',
         notes: [
-            "Ship's GPS (NMEA): Settings → Ship's GPS (NMEA) reads the ship's own GPS and gyro from a COM port (Chrome or Edge on a computer) or from the network (a Signal K server, or the small Passagewise NMEA bridge for a TCP / UDP stream such as 127.0.0.1:10110: Help → Guide → Ship's GPS). Motion → Live then follows the ship's GPS and gyro heading, the \"My position\" buttons in Drift, SAR and Port weather use it, and a small yellow ship with the fix time shows on the map (it never moves the map). Not yet tried on a real ship's GPS: please report how it works on board.",
-            'SAR: "Hide SAR" / "Show SAR" at the top of the SAR section, and right-click on the map → "Hide the SAR search pattern", to take the pattern off the map without scrolling.',
+            'Route → Distances → Route options: the route is now drawn the way a ship would steer it: about 12 nm off coasts and capes where there is room, mid-channel in narrow waters, straight legs and far fewer waypoints (Singapore – Rotterdam 37 instead of 50). The distance shown is the route as drawn. "No Panama" now also offers "round Cape Horn" beside the Strait of Magellan.',
+            'Land map corrected: two strips near 16° S counted as land right round the world. This affected the route options, Optimise (Change the track), the safe speed and course plan and the drift land warnings. The corrected map downloads by itself.',
         ],
     },
 ];
 
 /** Newest version whose notes are in data/help/release-history.json (downloaded only when a user comes from before it) */
-export const NEWEST_IN_HISTORY = '0.41.0';
+export const NEWEST_IN_HISTORY = '0.42.0';
 
 /** -1 / 0 / 1 for semantic versions "a.b.c" */
 export function compareVersions(a: string, b: string): number {

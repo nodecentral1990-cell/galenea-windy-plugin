@@ -24,7 +24,8 @@ test('BVS: positions, names, leg types, times, speeds, stop', () => {
     assert.equal(r.waypoints[3].fixedEta, Date.UTC(2026, 10, 3, 0, 0), 'TimeFix in the middle = fixed ETA');
     assert.equal(r.waypoints[4].delayH, 6, 'same place 6 h later = stop');
     const p = computePlan(r);
-    assert.equal(p.legs[2].arriveMs, Date.UTC(2026, 10, 3, 0, 0));
+    // within 1 ms (floating point in the speed that keeps the fixed time)
+    assert.ok(Math.abs((p.legs[2].arriveMs ?? 0) - Date.UTC(2026, 10, 3, 0, 0)) < 1, String(p.legs[2].arriveMs));
     assert.equal(p.problems.length, 0);
 });
 

@@ -13,6 +13,9 @@ import { portsReady, setPortsData } from '../lib/seaNet';
 const WEB = 'https://raw.githubusercontent.com/nodecentral1990-cell/galenea-windy-plugin/main/data/geo/';
 const BASE = IS_APP ? 'data/geo/' : WEB;
 const KEEP_MS = 365 * 86400e3;
+/** Land map version wanted: 2 (2026-12-06) fixed two rows near 16°S that read as land round the world; an older kept copy
+ *  is downloaded again (and still used if there is no internet) */
+const LAND_V = 2;
 
 /** True once the land map and the port list are loaded */
 export const geoReady = writable(false);
@@ -45,7 +48,7 @@ export function ensureGeoData(): Promise<void> {
     if (landReady() && portsReady()) return Promise.resolve();
     if (!loading)
         loading = Promise.all([
-            landReady() ? null : one<LandData>('land.json', d => !!d && d.w > 0 && typeof d.runs === 'string').then(setLandData),
+            landReady() ? null : one<LandData & { v?: number }>('land.json', d => !!d && d.w > 0 && typeof d.runs === 'string' && (d.v ?? 1) >= LAND_V).then(setLandData),
             portsReady() ? null : one<{ raw: string }>('ports.json', d => !!d && typeof d.raw === 'string').then(d => setPortsData(d.raw)),
         ])
             .then(() => geoReady.set(landReady() && portsReady()))

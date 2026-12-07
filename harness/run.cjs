@@ -1998,11 +1998,16 @@ async function go(page, name) {
             await page.waitForTimeout(400);
             if (await page.evaluate(key => !!JSON.parse(localStorage.getItem(key) || '{}').on, 'windy-plugin-passage-plan:drift')) break;
         }
+        const dbgBefore = await page.evaluate(() => localStorage.getItem('windy-plugin-passage-plan:drift'));
         await page.reload();
+        const dbgAt0 = await page.evaluate(() => localStorage.getItem('windy-plugin-passage-plan:drift')).catch(e => 'ERR ' + e.message);
         await page.waitForTimeout(1500);
+        const dbgAt15 = await page.evaluate(() => localStorage.getItem('windy-plugin-passage-plan:drift'));
+        const dbgReload = 'before=' + String(dbgBefore).slice(0, 60) + ' | at load=' + String(dbgAt0).slice(0, 60) + ' | after 1.5 s=' + String(dbgAt15).slice(0, 60);
         await go(page, 'Drift');
         await page.waitForFunction(() => /learned: wind drift/.test(document.querySelector('[data-g="drift-past"]')?.textContent || ''), null, { timeout: 15000 }).catch(() => {});
         const past = (await page.locator('[data-g="drift-past"]').innerText().catch(() => '')).replace(/\s+/g, ' ');
+        if (!past) log.push('DEBUG drift reload: ' + dbgReload);
         if (!past) log.push('DEBUG drift: errors=' + JSON.stringify(errors.slice(-5)) + ' session=' + (await page.evaluate(() => localStorage.getItem('windy-plugin-passage-plan:drift'))) + ' card=' + (await page.locator('[data-g="drift-card"]').innerText().catch(() => 'none')).replace(/\s+/g, ' ').slice(0, 600));
         ok(/→ .*drifted \d+\.\d kn toward \d{3}° · estimate was \d+\.\d kn toward \d{3}°/.test(past) && /learned: wind drift \d+ % faster/.test(past), `how the ship drifted, and what was learned: "${past.slice(0, 220)}"`);
         // check against real drift: how good the estimate was, and the drift log as a file
@@ -2011,8 +2016,9 @@ async function go(page, name) {
         const [dlog] = await Promise.all([page.waitForEvent('download', { timeout: 10000 }).catch(() => null), page.locator('[data-g="drift-log"]').click({ timeout: 5000 }).catch(() => {})]); // flaky step (DEBUG above): do not stop the walk
         const dHead = dlog ? require('fs').readFileSync(await dlog.path(), 'utf8').split('\n')[0] : '';
         ok(/^side,from UTC,/.test(dHead) && /wave drift kn/.test(dHead), `drift log saved as CSV: "${dHead.slice(0, 80)}…"`);
-        await page.locator('[data-g="drift-card"]').screenshot({ path: `${out}/26-drift-learned.png` });
-        await page.locator('[data-g="drift-stop"]').click();
+        await page.locator('[data-g="drift-card"]').screenshot({ path: `${out}/26-drift-learned.png` }).catch(() => {});
+        // the flaky step (DEBUG above) leaves no drift running: then there is nothing to stop
+        await page.locator('[data-g="drift-stop"]').click({ timeout: 3000 }).catch(() => {});
         await page.waitForTimeout(300);
     }
 
@@ -2257,6 +2263,49 @@ async function go(page, name) {
             fake.kill();
             bridge.kill();
         }
+    }
+
+    // Route builder (owner, 2026-12-06): Distances → Route options: Suez or round the Cape, pilot station, map + Compare, use as route
+    {
+        await go(page, 'Distances');
+        await page.locator('.pk input').nth(0).fill('Singapore');
+        await page.locator('.pk__opt', { hasText: 'Singapore' }).first().click();
+        await page.locator('.pk input').nth(1).fill('Rotterdam');
+        await page.locator('.pk__opt', { hasText: 'Rotterdam' }).first().click();
+        await page.locator('button', { hasText: /^\s*Add\s*$/ }).click();
+        await page.waitForTimeout(1500);
+        await page.locator('.ds-tbl tbody tr').last().click();
+        await page.locator('[data-g="route-options"]').click();
+        await page.waitForTimeout(1500);
+        const optTxt = ((await page.locator('[data-g="route-options-table"]').innerText().catch(() => '')) || '').replace(/\s+/g, ' ');
+        const nOpt = await page.locator('[data-g="route-options-table"] .ds-o').count();
+        ok(nOpt >= 2 && /Shortest/.test(optTxt) && /Suez Canal/.test(optTxt) && /No Suez/.test(optTxt) && /Cape of Good Hope/.test(optTxt), `Route options Singapore → Rotterdam: shortest via Suez and round the Cape (${nOpt} options: ${optTxt.slice(0, 160)})`);
+        // a pilot station at the start: the options start there
+        const pis = page.locator('.ds-pil .pi');
+        await pis.nth(0).locator('input.deg').fill('1');
+        await pis.nth(0).locator('input.min').fill('12');
+        await pis.nth(0).locator('select').selectOption('N');
+        await pis.nth(1).locator('input.deg').fill('103');
+        await pis.nth(1).locator('input.min').fill('50');
+        await pis.nth(1).locator('select').selectOption('E');
+        await pis.nth(1).locator('input.min').press('Tab');
+        await page.waitForTimeout(1500);
+        ok(/Singapore pilot/.test(await page.locator('[data-g="route-builder"] h4').innerText()), 'Route options: a pilot station typed for the start is used');
+        const cmpBefore = await page.evaluate(() => JSON.parse(localStorage.getItem('windy-plugin-passage-plan:compare:v1') || '[]').length);
+        await page.locator('[data-g="route-options-table"] .ds-o input').nth(1).click(); // tick the second too
+        await page.locator('[data-g="route-options-compare"]').click();
+        await page.waitForTimeout(800);
+        const cmpAfter = await page.evaluate(() => JSON.parse(localStorage.getItem('windy-plugin-passage-plan:compare:v1') || '[]').length);
+        ok(cmpAfter === cmpBefore + 2, `Route options: two options into Compare and on the map (${cmpBefore} → ${cmpAfter})`);
+        await page.screenshot({ path: `${out}/65-route-options.png` });
+        await page.locator('[data-g="route-options-table"] .ds-o input').nth(1).click(); // untick: one left
+        await page.locator('[data-g="route-options-use"]').click();
+        await page.waitForTimeout(800);
+        const wps = await page.evaluate(() => JSON.parse(localStorage.getItem('windy-plugin-passage-plan:v1')).route);
+        ok(/Singapore pilot – Rotterdam \(Shortest\)/.test(wps.name) && wps.waypoints.length >= 5 && /Singapore pilot/.test(wps.waypoints[0].name) && (await page.locator('[data-g="route-options-next"] button').count()) === 3, `Route options: "Use as my route" makes the route (${wps.name}, ${wps.waypoints.length} waypoints) and offers save / weather routing / compare`);
+        await page.locator('[data-g="route-options-next"] button', { hasText: 'Weather routing' }).click();
+        await page.waitForTimeout(400);
+        ok((await page.locator('.g-shell > .g-seg button.is-on').innerText().catch(() => '')).includes('Change the track'), 'Route options: "Weather routing" opens Optimise → Change the track');
     }
 
     // Updates: newer version found, one-click install through Windy, or the manual steps
