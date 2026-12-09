@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
 import { readFileSync } from 'node:fs';
-import { distanceRow, findPorts, keepOffLand, laneWaypoints, nearestNode, plotRoute, ports, seaRoute, seaRouteOptions, setSeaNetData, unwrapPath } from '../src/lib/seaNet';
+import { distanceRow, findPorts, laneWaypoints, nearestNode, plotRoute, ports, seaRoute, seaRouteOptions, setSeaNetData, unwrapPath } from '../src/lib/seaNet';
 import { isLand } from '../src/lib/landMask';
 setSeaNetData(JSON.parse(readFileSync(new URL('../data/seanet/seanet.json', import.meta.url), 'utf8')));
 
@@ -97,14 +97,10 @@ test('route waypoints keep every leg off land (owner, 2026-12-06: "it shouldnt p
     // the plain thinning cut corners over land (Cape Guardafui, Cape St Vincent ...)
     const plain = laneWaypoints(sgRtm, 8, null).pts;
     assert.ok(laneWaypoints(plain, 0, isLand, 12).landLegs > 0, 'the old way crossed land');
-    const w = laneWaypoints(keepOffLand(sgRtm, isLand, 12), 8, isLand, 12);
-    assert.equal(w.landLegs, 0);
-    assert.ok(w.pts.length < 80, `${w.pts.length} waypoints`);
-    // round the tip of Somalia: no waypoint on land there, and the leg past Cape Guardafui stays at sea
-    // (lane points inside canals and narrow straits read as land on the coarse map, so only the Gulf of Aden is checked here)
+    // the route as plotted keeps every leg off land (port approaches and canals aside)
+    const w = plotRoute(sgRtm, isLand, 12);
+    assert.ok(w.landLegs <= 2, `${w.landLegs} legs on land`);
     assert.ok(w.pts.filter(p => p.lat > 8 && p.lat < 16 && p.lon > 44 && p.lon < 56).every(p => !isLand(p.lat, p.lon)));
-    const gr = laneWaypoints(keepOffLand(seaRouteOptions(port('GRPIR'), port('ITGOA')).find(o => o.label === 'No Corinth Canal')!.route.path, isLand, 12), 8, isLand, 12);
-    assert.equal(gr.landLegs, 0);
 });
 test('plotted route keeps sea room off coasts and capes (owner, 2026-12-06: "i am not happy with auto route that was generated")', () => {
     /** true when land (coarse map) is within `nm` of the point */

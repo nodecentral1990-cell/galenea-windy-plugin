@@ -515,70 +515,6 @@ export function laneWaypoints(path: LatLon[], tolNm: number, landAt: ((lat: numb
     return { pts, landLegs };
 }
 
-/** First point every ~2 nm along a leg that is on land (not near the ends, not in canals / narrow straits), or null */
-function firstLand(p: LatLon, q: LatLon, landAt: (lat: number, lon: number) => boolean, ends: LatLon[], freeNm: number): { lat: number; lon: number; f: number } | null {
-    let dLon = q.lon - p.lon;
-    if (dLon > 180) dLon -= 360;
-    if (dLon < -180) dLon += 360;
-    const n = Math.max(1, Math.ceil(sphereNm(p, q) / 2));
-    for (let i = 1; i < n; i++) {
-        const f = i / n;
-        const s = { lat: p.lat + (q.lat - p.lat) * f, lon: p.lon + dLon * f };
-        if (ends.some(e => sphereNm(e, s) < freeNm) || inNarrows(s)) continue;
-        if (landAt(s.lat, ((((s.lon + 180) % 360) + 360) % 360) - 180)) return { ...s, f };
-    }
-    return null;
-}
-
-/**
- * Pushes legs that cut across land out to sea (owner, 2026-12-06: "it shouldnt pass over the islands"): where a leg of the
- * lane crosses land on the land map, a point is put abeam that land on the nearer open-water side (at least 3 nm off, up
- * to 60 nm), and both new legs are checked again (a few times). Legs that cannot be cleared are left and counted by
- * laneWaypoints. Coarse land map (0.1°): small islands and rocks are not in it.
- */
-export function keepOffLand(path: LatLon[], landAt: (lat: number, lon: number) => boolean, freeNm = 8): LatLon[] {
-    const ends = [path[0], path[path.length - 1]];
-    const water = (lat: number, lon: number) => !landAt(lat, ((((lon + 180) % 360) + 360) % 360) - 180);
-    const onLand = (s: LatLon) => !water(s.lat, s.lon) && !inNarrows(s) && !ends.some(e => sphereNm(e, s) < freeNm);
-    /** share of the leg on land: a headland clipped by a long leg is a small share; a lane up a channel that the coarse map
-     *  fills in is most of it, or starts / ends on "land" (then the lane is followed as it is, and the screen warns) */
-    const landShare = (p: LatLon, q: LatLon) => {
-        const n = Math.max(2, Math.ceil(sphereNm(p, q) / 2));
-        let k = 0;
-        let dLon = q.lon - p.lon;
-        if (dLon > 180) dLon -= 360;
-        if (dLon < -180) dLon += 360;
-        for (let i = 1; i < n; i++) if (onLand({ lat: p.lat + ((q.lat - p.lat) * i) / n, lon: p.lon + (dLon * i) / n })) k++;
-        return k / (n - 1);
-    };
-    const fix = (p: LatLon, q: LatLon, depth: number): LatLon[] => {
-        const hit = depth < 6 ? firstLand(p, q, landAt, ends, freeNm) : null;
-        if (!hit || (depth === 0 && (onLand(p) || onLand(q) || landShare(p, q) > 0.4))) return [q];
-        // perpendicular to the leg (flat, nm), both sides, nearest open water with 3 nm of water beyond it
-        const k = Math.cos((hit.lat * Math.PI) / 180) || 1e-6;
-        let ex = (q.lon - p.lon) * k;
-        if (ex > 180 * k) ex -= 360 * k;
-        if (ex < -180 * k) ex += 360 * k;
-        const ey = q.lat - p.lat;
-        const L = Math.hypot(ex, ey) || 1;
-        const nx = -ey / L, ny = ex / L;
-        // one point abeam the land, the nearest (4–80 nm off, either side) from which BOTH new legs are clear of land
-        // with 3 nm of water beyond it: a clean way round a headland; failing that, the nearest open water and try again
-        const at = (side: number, o: number) => ({ lat: hit.lat + (side * ny * o) / 60, lon: hit.lon + (side * nx * o) / 60 / k });
-        let fallback: LatLon | null = null;
-        for (let off = 4; off <= 80; off += 2)
-            for (const side of [1, -1]) {
-                const w = at(side, off);
-                if (![off, off + 3].every(o => water(at(side, o).lat, at(side, o).lon))) continue;
-                if (!firstLand(p, w, landAt, ends, freeNm) && !firstLand(w, q, landAt, ends, freeNm)) return [w, q];
-                fallback ??= w;
-            }
-        return fallback ? [...fix(p, fallback, depth + 1), ...fix(fallback, q, depth + 1)] : [q];
-    };
-    const out: LatLon[] = [path[0]];
-    for (let i = 1; i < path.length; i++) out.push(...fix(path[i - 1], path[i], 0));
-    return out;
-}
 
 /**
  * The route a ship would steer along a lane (owner, 2026-12-06: "i am not happy with auto route that was generated": the
@@ -725,7 +661,7 @@ export function plotRoute(path: LatLon[], landAt: (lat: number, lon: number) => 
             }
         }
     }
-    if (!found) return laneWaypoints(keepOffLand(path, landAt, freeNm), 8, landAt, freeNm);
+    if (!found) return laneWaypoints(path, 8, landAt, freeNm);
     const cells: number[] = [gK];
     while (cells[cells.length - 1] !== sK) cells.push(from.get(cells[cells.length - 1]) as number);
     cells.reverse();

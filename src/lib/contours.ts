@@ -188,3 +188,43 @@ export function smoothLine(line: Line, iterations = 2): Line {
     }
     return pts;
 }
+
+/**
+ * Leaves out small patches of "sea" cut off by land, away from the edge of the grid (owner's report, 2026-12-09: "why the
+ * portugal is with box?? where ever i move the map, the box stays on portugal"): an inland reservoir or river mouth that
+ * the coarse land map counts as water reads a false wave height there, and the lines of equal height drew a closed box
+ * round it. A patch touching the grid's edge is kept (the open sea may go on beyond the view). 4-neighbour patches.
+ */
+export function dropInlandPatches(g: Grid2D, minCells = 6): Grid2D {
+    const rows = g.values.length;
+    const cols = rows ? g.values[0].length : 0;
+    const seen = new Uint8Array(rows * cols);
+    let finite = 0;
+    for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) if (Number.isFinite(g.values[r][c])) finite++;
+    const limit = Math.max(minCells, Math.round(finite * 0.01));
+    const out = g.values.map(row => row.slice());
+    for (let r0 = 0; r0 < rows; r0++)
+        for (let c0 = 0; c0 < cols; c0++) {
+            if (seen[r0 * cols + c0] || !Number.isFinite(g.values[r0][c0])) continue;
+            const cells: number[] = [];
+            let edge = false;
+            const stack = [r0 * cols + c0];
+            seen[r0 * cols + c0] = 1;
+            while (stack.length) {
+                const k = stack.pop() as number;
+                cells.push(k);
+                const r = Math.floor(k / cols), c = k % cols;
+                if (r === 0 || c === 0 || r === rows - 1 || c === cols - 1) edge = true;
+                for (const [dr, dc] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+                    const rr = r + dr, cc = c + dc;
+                    if (rr < 0 || cc < 0 || rr >= rows || cc >= cols) continue;
+                    const kk = rr * cols + cc;
+                    if (seen[kk] || !Number.isFinite(g.values[rr][cc])) continue;
+                    seen[kk] = 1;
+                    stack.push(kk);
+                }
+            }
+            if (!edge && cells.length < limit) for (const k of cells) out[Math.floor(k / cols)][k % cols] = NaN;
+        }
+    return { ...g, values: out };
+}

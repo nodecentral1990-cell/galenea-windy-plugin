@@ -66,6 +66,7 @@
     import { startSarLayer, stopSarLayer } from './windy/sarLayer';
     import { startShipGps, stopShipGps } from './windy/shipGps';
     import { startShipGpsLayer, stopShipGpsLayer } from './windy/shipGpsLayer';
+    import { startNightMode, stopNightMode } from './ui/nightMode';
     import { sarPickAt, sarResult, sarState, setDatum } from './windy/sarJob';
     import { ensureGeoData } from './windy/geoDataLoad';
     import { startDriftClock, stopDriftClock } from './windy/driftJob';
@@ -147,6 +148,7 @@
         safe('Drift clock', startDriftClock);
         safe('SAR search pattern on the map', startSarLayer);
         safe("Ship's GPS on the map", startShipGpsLayer);
+        safe('Night colours', startNightMode);
         safe("Ship's GPS link", () => void startShipGps(false).catch(() => {}));
         safe('Place marker', showMarker);
         safe('Weather area on the map', startAreaLayer);
@@ -253,6 +255,7 @@
             ['Drift clock', stopDriftClock],
             ['SAR', stopSarLayer],
             ["Ship's GPS", () => (stopShipGpsLayer(), stopShipGps())],
+            ['Night colours', stopNightMode],
             ['Weather by itself', stopAutoWeather],
             ['Weather area', stopAreaLayer],
             ['Place marker', hideMarker],

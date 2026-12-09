@@ -420,6 +420,15 @@ export const seaAreaLayers = persisted<SeaAreaLayers>('seaAreaLayers', {
 
 /** Panel brightness for the wheelhouse at night (UI overhaul 2026-11-02): dim = softer text and accents */
 export const panelDim = persisted<boolean>('panelDim', false);
+/** Night colours (owner, 2026-12-08: "add a dark mode also"): Day / Dusk (= panelDim) / Night, like an ECDIS palette.
+ *  Night = near-black panel and windows, dim text, pictures dimmed, and the map darkened when nightMap is on. */
+export const nightMode = persisted<boolean>('nightMode', false);
+export const nightMap = persisted<boolean>('nightMap', true);
+export type Palette = 'day' | 'dusk' | 'night';
+export function setPalette(p: Palette): void {
+    nightMode.set(p === 'night');
+    panelDim.set(p === 'dusk');
+}
 
 /**
  * Phone screen (owner, 2026-11-02): Windy shows plugins full screen on phones, so the floating ship and graph

@@ -28,10 +28,20 @@
     <input type="checkbox" bind:checked={$rangeRings} />
     Range rings around the ship (3 rings, spacing follows the map scale)
 </label>
-<label class="check" title="Softer text and accents in the plugin panel and windows, for the wheelhouse at night">
-    <input type="checkbox" bind:checked={$panelDim} />
-    Dim the plugin panel (wheelhouse at night)
+<label class="check" title="Colours of the Passagewise panel and windows, like an ECDIS palette: Day, Dusk (softer text) or Night (near-black, dim; also the header button with the moon)">
+    Screen colours
+    <select data-g="palette" value={$nightMode ? 'night' : $panelDim ? 'dusk' : 'day'} on:change={e => setPalette(e.currentTarget.value === 'night' ? 'night' : e.currentTarget.value === 'dusk' ? 'dusk' : 'day')}>
+        <option value="day">Day</option>
+        <option value="dusk">Dusk (softer text)</option>
+        <option value="night">Night (dark)</option>
+    </select>
 </label>
+{#if $nightMode}
+    <label class="check" title="At night, also darken Windy's map (and the route and ships on it) while Passagewise is open">
+        <input type="checkbox" data-g="night-map" bind:checked={$nightMap} />
+        At night, also darken the map
+    </label>
+{/if}
 <label class="check" title="Windy's pressure lines (isobars). Windy's own isolines menu can still change or hide them.">
     <input type="checkbox" bind:checked={$showIsobars} on:change={() => $showIsobars && showPressureLines()} />
     Show isobars (pressure lines) when the plugin opens
@@ -118,7 +128,7 @@
     import { reopenWindows, resetAllWindows } from './floatWin';
     import { graphState } from './graphState';
     import { logEvent } from '../lib/activityLog';
-    import { cursorBar, glyphStyle, rangeRings, flagColors, followShip, panelDim, reopenTab, route, shipStepH, shipStyle, shipWeather, showIsobars, showShipBox, updateRoute } from '../state';
+    import { cursorBar, glyphStyle, rangeRings, flagColors, followShip, nightMap, nightMode, panelDim, reopenTab, setPalette, route, shipStepH, shipStyle, shipWeather, showIsobars, showShipBox, updateRoute } from '../state';
 
     function showAll() {
         reopenWindows();

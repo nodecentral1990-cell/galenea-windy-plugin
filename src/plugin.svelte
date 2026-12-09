@@ -1,10 +1,11 @@
 <div class="plugin__mobile-header">{title}</div>
-<section class="plugin__content pp g-shell" data-g-dim={$panelDim ? '' : null}>
+<section class="plugin__content pp g-shell" class:g-dragging={dragDepth > 0} data-g-dim={$panelDim ? '' : null} on:dragenter={onDragEnter} on:dragover={onDragOver} on:dragleave={onDragLeave} on:drop={onDrop}>
     <div class="plugin__title plugin__title--chevron-back g-head" bind:this={headEl} on:click={() => !IS_APP && bcast.emit('rqstOpen', 'menu')}>
         <span class="g-head__name">{shortName}</span>
         <span class="g-head__ver" title="Plugin version">v{config.version}</span>
         <span class="g-head__tools" on:click|stopPropagation>
             <button class="g-btn g-btn--s g-now" on:click={goToNow} title="Set the map and the plugin to the present time (computer clock, UTC) with the ship in the middle"><Icon name="clock" size={15} /> Now <span class="g-now__t">{fmtTime(clock).slice(7)} UTC</span></button>
+            <button class="g-ibtn" data-g="palette-btn" class:is-on={$nightMode} on:click={nextPalette} title="Screen colours: {$nightMode ? 'Night' : $panelDim ? 'Dusk' : 'Day'} (click for {$nightMode ? 'Day' : $panelDim ? 'Night' : 'Dusk'})" aria-label="Screen colours"><Icon name={$nightMode || $panelDim ? 'moon' : 'sun'} /></button>
             <button class="g-ibtn" class:is-on={graphsShown} on:click={() => ($phone ? phoneGraphOpen.update(x => !x) : toggleGraphs())} title="Graph window (show / hide)" aria-label="Graph window" aria-pressed={graphsShown}><Icon name="chart" /></button>
             {#if newer}
                 <!-- a newer version is out: one click installs it (owner, 2026-11-24) -->
@@ -33,6 +34,12 @@
         </div>
     {/if}
     <UpdateBanner />
+    {#if dragDepth > 0}
+        <div class="g-drop" data-g="drop-banner"><Icon name="folder" size={16} /> Drop the route file here: one file opens as your route, several go into Optimise → Compare</div>
+    {/if}
+    {#if $dropNote}
+        <p class="g-status{$dropNote.warn ? ' g-status--warn' : ''}" data-g="drop-note">{$dropNote.text} <button class="g-btn g-btn--s g-btn--ghost" on:click={() => dropNote.set(null)} aria-label="Close">✕</button></p>
+    {/if}
     <VoyageStrip />
     <!-- phones (owner's report, 2026-11-19): this bar stays at the top of the panel while it scrolls, so another section
          is always one press away; pressing a section (also the one already open) goes to its start -->
@@ -167,7 +174,46 @@
     import { otherCopy } from './logHooks';
     import { checkForUpdates, installedPending, reloadWindy, updateBusy, updateFromHeader, updateStatus, updates } from './windy/updates';
     import { compareVersions } from './lib/releaseNotes';
-    import { panelDim } from './state';
+    import { nightMode, panelDim, setPalette } from './state';
+    import { dragHasFiles, dropNote, takeDroppedFiles } from './ui/fileDrop';
+
+    // Day → Dusk → Night → Day (owner, 2026-12-08: "add a dark mode also")
+    function nextPalette() {
+        const next = $nightMode ? 'day' : $panelDim ? 'night' : 'dusk';
+        setPalette(next);
+        logEvent('setting', `Screen colours: ${next}`);
+    }
+
+    // route files dragged onto the panel (owner, 2026-12-08); a counter because entering a child fires leave on the parent
+    let dragDepth = 0;
+    function onDragEnter(e: DragEvent) {
+        if (!dragHasFiles(e)) return;
+        e.preventDefault();
+        dragDepth++;
+    }
+    function onDragOver(e: DragEvent) {
+        if (!dragHasFiles(e)) return;
+        e.preventDefault();
+        try {
+            if (e.dataTransfer) e.dataTransfer.dropEffect = 'copy';
+        } catch {
+            /* read-only in some browsers */
+        }
+    }
+    function onDragLeave(e: DragEvent) {
+        if (!dragHasFiles(e)) return;
+        dragDepth = Math.max(0, dragDepth - 1);
+    }
+    function onDrop(e: DragEvent) {
+        if (!dragHasFiles(e)) return;
+        e.preventDefault();
+        dragDepth = 0;
+        try {
+            void takeDroppedFiles(Array.from(e.dataTransfer?.files ?? []));
+        } catch {
+            /* nothing dropped */
+        }
+    }
     $: newer = !!$updates.latest && compareVersions($updates.latest, config.version) > 0;
     import { onUndoKey } from './routeHistory';
     const undoKey = (e: KeyboardEvent) => {

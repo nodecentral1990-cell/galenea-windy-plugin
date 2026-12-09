@@ -5,7 +5,14 @@
     <button class="pp-btn pp-btn--ghost small" disabled={!$selectedUids.length} on:click={deleteSelected}>
         Delete selected{$selectedUids.length ? ` (${$selectedUids.length})` : ''}
     </button>
-    <span class="pp-note">Tick, or <b>Ctrl/⌘</b>-click (here or on the map), to select several. Click an <b>ETA</b> to fix it (📌).</span>
+    <span class="wp-bulk" data-g="leg-speed">
+        SiCW for {$selectedUids.length ? 'ticked' : 'all'} legs
+        <input class="num" type="number" step="0.1" min="0" data-g="leg-speed-input" placeholder={String($route.defaultSpeed)} bind:value={bulkSpeed} title="Speed in calm water (kn) for the legs arriving at the ticked waypoints, or all legs when none is ticked" />
+        kn
+        <button class="pp-btn small" data-g="leg-speed-set" disabled={bulkSpeed == null || !(Number(bulkSpeed) >= 0)} on:click={setBulkSpeed}>Set</button>
+        <button class="pp-btn pp-btn--ghost small" data-g="leg-speed-clear" title="Back to the route's default speed for these legs" on:click={clearBulkSpeed}>Default</button>
+    </span>
+    <span class="pp-note">Tick, or <b>Ctrl/⌘</b>-click (here or on the map), to select several. Click an <b>ETA</b> to fix it (📌). Each leg's own speed: the <b>SiCW</b> column.</span>
 </div>
 <div class="tablewrap pp-scroll" class:full>
     <table>
@@ -112,6 +119,32 @@
         deleteWaypoints(sel);
     }
 
+    // speed for several legs at once (owner, 2026-12-08: "add the per-leg speed"; each leg already had its own SiCW box)
+    let bulkSpeed: number | null = null;
+    /** Legs = the waypoints they arrive at (index > 0): the ticked ones, or all when none is ticked */
+    function bulkLegs(): number[] {
+        const r = get(route);
+        const sel = new Set(get(selectedUids));
+        return r.waypoints.map((w, i) => (i > 0 && (!sel.size || sel.has(w.uid)) ? i : -1)).filter(i => i > 0);
+    }
+    function applyBulk(v: number | null) {
+        const legs = bulkLegs();
+        if (!legs.length) return onMessage('Tick the waypoints at the end of the legs to change (WP1 starts the route and has no leg).', true);
+        updateRoute(r => {
+            for (const i of legs) r.waypoints[i].speed = v;
+        });
+        logEvent('route', `SiCW ${v == null ? 'default' : `${v} kn`} for ${legs.length} leg${legs.length > 1 ? 's' : ''}`);
+        onMessage(`${v == null ? 'Default speed' : `SiCW ${v} kn`} set for ${legs.length} leg${legs.length > 1 ? 's' : ''}${get(selectedUids).length ? '' : ' (all legs)'}.`, false);
+    }
+    function setBulkSpeed() {
+        const v = Number(bulkSpeed);
+        if (bulkSpeed == null || !isFinite(v) || v < 0) return;
+        applyBulk(Math.round(v * 10) / 10);
+    }
+    function clearBulkSpeed() {
+        applyBulk(null);
+    }
+
     function setField<K extends keyof Waypoint>(i: number, k: K, v: string) {
         updateRoute(r => {
             (r.waypoints[i] as unknown as Record<string, unknown>)[k as string] = v;
@@ -195,6 +228,16 @@
 </script>
 
 <style lang="less">
+    .wp-bulk {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        flex-wrap: wrap;
+        font-size: 12px;
+        input.num {
+            width: 64px;
+        }
+    }
     .bar {
         display: flex;
         flex-wrap: wrap;

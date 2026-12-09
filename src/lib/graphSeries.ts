@@ -9,7 +9,7 @@ import { sprayIcing } from './icing';
 export interface GraphCtx {
     vessel: Vessel;
     /** Roll / pitch estimate for a row (only asked for when shown) */
-    motion(row: WxRow): { roll: number; pitch: number } | null;
+    motion(row: WxRow): { roll: number; pitch: number; rollMax?: number; pitchMax?: number } | null;
 }
 
 export interface GraphSeries {
@@ -19,6 +19,8 @@ export interface GraphSeries {
     group: string;
     /** Drawn as dots, not a line (directions) */
     dots?: boolean;
+    /** Drawn dashed (the likely largest roll / pitch beside the significant one) */
+    dashed?: boolean;
     get(r: WxRow, c: GraphCtx): number | null;
     /** Why there is no value at all, in words (shown in the legend instead of a bare "—") */
     why?(c: GraphCtx): string | null;
@@ -91,6 +93,9 @@ export const GRAPH_SERIES: GraphSeries[] = [
     { id: 'curSet', label: 'Current direction (sets towards)', unit: '°', group: 'Current', dots: true, get: r => v(r.wx?.currentSet) },
     { id: 'roll', label: 'Roll (estimate, significant)', unit: '° roll/pitch', group: 'Motion', get: (r, c) => v(c.motion(r)?.roll) },
     { id: 'pitch', label: 'Pitch (estimate, significant)', unit: '° roll/pitch', group: 'Motion', get: (r, c) => v(c.motion(r)?.pitch) },
+    // likely largest in 3 h (owner, 2026-12-08: "add also max roll and pitch to the graph"): the same figure as the ship window
+    { id: 'rollMax', label: 'Roll, likely largest in 3 h (estimate)', unit: '° roll/pitch', group: 'Motion', dashed: true, get: (r, c) => v(c.motion(r)?.rollMax) },
+    { id: 'pitchMax', label: 'Pitch, likely largest in 3 h (estimate)', unit: '° roll/pitch', group: 'Motion', dashed: true, get: (r, c) => v(c.motion(r)?.pitchMax) },
     { id: 'air', label: 'Air temperature', unit: '°C', group: 'Temperature / ice', get: r => v(r.wx?.airTempC) },
     { id: 'sst', label: 'Sea water temperature', unit: '°C', group: 'Temperature / ice', get: r => v(r.wx?.seaTempC) },
     { id: 'icing', label: 'Spray icing predictor (0 none, 22 moderate, 53 heavy, 83 extreme)', unit: 'icing', group: 'Temperature / ice', get: r => (r.wx ? v(sprayIcing(r.wx.windKn, r.wx.airTempC, r.wx.seaTempC)?.ppr) : null) },

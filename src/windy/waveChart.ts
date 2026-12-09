@@ -17,7 +17,7 @@ import { get, writable } from 'svelte/store';
 
 import { logEvent } from '../lib/activityLog';
 import { IS_APP } from '../lib/appMode';
-import { isolines, levelsFor, refineSmooth, smoothLine, type Grid2D, type Line } from '../lib/contours';
+import { dropInlandPatches, isolines, levelsFor, refineSmooth, smoothLine, type Grid2D, type Line } from '../lib/contours';
 import { isLand } from '../lib/landMask';
 import {
     calibrateDecode,
@@ -163,7 +163,7 @@ function pointValue(line: WaveLine, s: WxSeries | null, t: number): number {
 function gridFromPoints(line: WaveLine, t: number): Grid2D | null {
     if (!grid) return null;
     const g: Grid2D = { lat0: grid.lat0, lon0: grid.lon0, dLat: grid.step, dLon: grid.step, values: grid.series.map(row => row.map(x => pointValue(line, x, t))) };
-    return refineSmooth(g, 4);
+    return refineSmooth(dropInlandPatches(g), 4);
 }
 
 /** Windy's own data for the layer it is showing, on a fine grid over the map view */
@@ -186,7 +186,7 @@ async function gridFromWindy(line: WaveLine, t: number): Promise<Grid2D | null> 
     if (decode == null) decode = await calibrate(line, t, raw, south, west, d);
     if (decode == null) return null;
     const how = decode;
-    return { lat0: south, lon0: west, dLat: d, dLon: d, values: raw.map((row, r) => row.map((v, c) => (isLand(south + r * d, west + c * d) ? NaN : decodeWave(v, how)))) };
+    return dropInlandPatches({ lat0: south, lon0: west, dLat: d, dLon: d, values: raw.map((row, r) => row.map((v, c) => (isLand(south + r * d, west + c * d) ? NaN : decodeWave(v, how)))) });
 }
 
 /** Work out which of Windy's three numbers is the height, by comparing with point forecasts at a few sea positions */

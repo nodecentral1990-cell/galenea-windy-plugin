@@ -13,7 +13,7 @@
         </div>
     </div>
     <div class="g-row">
-        <button class="pp-btn g-btn--primary" on:click={() => fileInput.click()}><Icon name="folder" size={15} /> Open route file…</button>
+        <button class="pp-btn g-btn--primary" title="Open a route file. On a computer you can also drag the file onto this panel." on:click={() => fileInput.click()}><Icon name="folder" size={15} /> Open route file…</button>
         <input bind:this={fileInput} type="file" data-g="route-file" accept={IMPORT_ACCEPT} style="display:none" on:change={onFile} />
         <select bind:value={exportFormat} title="File type to save">
             {#each EXPORT_FORMATS as f}
@@ -130,7 +130,7 @@
     {#if $route.waypoints.length === 0}
         <div class="g-empty">
             <Icon name="route" size={30} />
-            <p>No route yet. Open an RTZ, RT3, GPX, Excel, CSV or text file from the ECDIS, or add waypoints by clicking the map.</p>
+            <p>No route yet. Open an RTZ, RT3, GPX, Excel, CSV or text file from the ECDIS (or drag the file onto this panel), or add waypoints by clicking the map.</p>
             <button class="pp-btn g-btn--primary" on:click={() => fileInput.click()}><Icon name="folder" size={15} /> Open route file…</button>
             <button class="pp-btn" class:pp-on={$addMode} on:click={() => addMode.update(x => !x)}><Icon name="crosshair" size={15} /> {$addMode ? 'Clicking the map adds waypoints' : 'Add waypoints on the map'}</button>
         </div>
@@ -167,6 +167,7 @@
     import { addMode, ensWx, etaRange, plan, route, selectedUids, sim, thresholds, updateRoute, vessel } from '../state';
     import { etaRangeWhy, plusTime } from '../lib/etaRange';
     import { downloadFile } from './download';
+    import { droppedRouteFile } from './fileDrop';
     import WaypointTable from './WaypointTable.svelte';
     import { logEvent } from '../lib/activityLog';
     import { historyCount, redo, undo } from '../routeHistory';
@@ -192,7 +193,18 @@
         const input = e.target as HTMLInputElement;
         const file = input.files?.[0];
         input.value = '';
-        if (!file) return;
+        if (file) await openRouteFile(file);
+    }
+
+    // a file dropped on the panel (owner, 2026-12-08): opened here, the same way as the Open button
+    const stopDrop = droppedRouteFile.subscribe(f => {
+        if (!f) return;
+        droppedRouteFile.set(null);
+        void openRouteFile(f);
+    });
+    onDestroy(stopDrop);
+
+    async function openRouteFile(file: File) {
         try {
             const data = new Uint8Array(await file.arrayBuffer());
             const r = importRoute(file.name, data);

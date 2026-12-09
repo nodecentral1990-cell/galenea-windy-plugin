@@ -13,7 +13,7 @@ import { get, writable } from 'svelte/store';
 
 import { logEvent } from '../lib/activityLog';
 import { IS_APP } from '../lib/appMode';
-import { isolines, refineSmooth, smoothLine, type Grid2D, type Line } from '../lib/contours';
+import { dropInlandPatches, isolines, refineSmooth, smoothLine, type Grid2D, type Line } from '../lib/contours';
 import { isLand } from '../lib/landMask';
 import { projectOnLegs } from '../lib/model';
 import { calibState, motionAt, motionMissing } from '../lib/motionEstimate';
@@ -183,7 +183,7 @@ async function drawRoll(): Promise<void> {
         (d, n) => showLegend(t, 'working', Math.round((100 * d) / Math.max(1, n))),
     );
     if (!field || signal.cancelled || !get(rollChartOn)) return;
-    const fine: Grid2D = refineSmooth(field, 4);
+    const fine: Grid2D = refineSmooth(dropInlandPatches(field), 4);
     const levels = chartLevels(set.quantity, set.quantity === 'pitch' ? (v.pitchLimitDeg ?? null) : (v.rollLimitDeg ?? null));
     const lines: { level: number; limit: boolean; pts: Line }[] = [];
     for (const { level, limit } of levels) for (const l of isolines(fine, level)) if (l.length >= 3) lines.push({ level, limit, pts: smoothLine(l, 2) });

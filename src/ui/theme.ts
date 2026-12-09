@@ -18,6 +18,14 @@ const CSS = String.raw`
   font-size: 13px; line-height: 1.4; color: var(--g-text-1);
 }
 .pp[data-g-dim] { --g-text-1: #d6dbe0; --g-text-2: #a7afb8; --g-accent: #3f82d6; --g-bg-1: #14171b; --g-bg-2: #1c2127; }
+/* Night (owner, 2026-12-08: "add a dark mode also"): near-black, dim text, pictures dimmed; the map too when chosen */
+.pp-night .pp { --g-bg-0: #000; --g-bg-1: #040506; --g-bg-2: #0a0c0e; --g-bg-3: #111417; --g-border: #1b2025; --g-border-strong: #252b31; --g-text-1: #9aa2aa; --g-text-2: #737b83; --g-text-3: #565d64; --g-accent: #2f5f99; --g-accent-hover: #3a6daa; --g-accent-soft: rgba(47,95,153,.18); --g-on-accent: #c7d2de; --g-warn: #b8892f; --g-danger: #b84444; --g-ok: #2f9a6b; --g-info: #5b88bf; background-color: #000; color: var(--g-text-1); }
+.pp-night .pp svg:not(.g-icon), .pp-night .pp canvas, .pp-night .pp img { filter: brightness(.62); }
+.pp-night .pp input, .pp-night .pp select, .pp-night .pp textarea { background-color: #07090b; color: var(--g-text-1); border-color: var(--g-border-strong); }
+.pp-night-map .leaflet-container, .pp-night-map #map-container { filter: brightness(.55) saturate(.8); }
+/* route file dragged onto the panel (owner, 2026-12-08): an outline only (never position / size on Windy's section) */
+.pp.g-dragging { outline: 2px dashed var(--g-accent); outline-offset: -4px; }
+.pp .g-drop { display: flex; align-items: center; gap: 8px; margin: 6px 0; padding: 14px 12px; border: 2px dashed var(--g-accent); border-radius: var(--g-r-m); background: var(--g-accent-soft); color: var(--g-text-1); font-weight: 600; }
 .pp *, .pp *::before, .pp *::after { box-sizing: border-box; }
 .pp :focus-visible { outline: 2px solid #fff; outline-offset: 1px; box-shadow: 0 0 0 4px var(--g-accent-soft); }
 .pp table, .pp .mono, .pp input[type=number] { font-variant-numeric: tabular-nums; }

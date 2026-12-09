@@ -67,7 +67,7 @@
                             {#each g.items as it}
                                 <!-- svelte-ignore a11y-click-events-have-key-events a11y-no-noninteractive-element-interactions -->
                                 <label class="gp__li gp__sw gp__sw--sm" class:off={it.hidden} title={it.hidden ? 'Off: click to show' : 'Click to hide for a moment (stays in the list box)'} on:click|stopPropagation
-                                    ><input type="checkbox" checked={!it.hidden} on:change={() => toggleHidden(g.slot, it.s.id)} /><span class="knob" /><i style="background:{it.color}" class:dot={it.s.dots} />{it.s.label.split(' (')[0]} {#if it.why}<b class="gp__why">{it.why}</b>{:else}<b>{fmtVal(valueAt(it.vals, readT), it.s)}</b>{/if}</label
+                                    ><input type="checkbox" checked={!it.hidden} on:change={() => toggleHidden(g.slot, it.s.id)} /><span class="knob" /><i style="background:{it.s.dashed ? `repeating-linear-gradient(90deg, ${it.color} 0 4px, transparent 4px 7px)` : it.color}" class:dot={it.s.dots} />{it.s.label.split(' (')[0]} {#if it.why}<b class="gp__why">{it.why}</b>{:else}<b>{fmtVal(valueAt(it.vals, readT), it.s)}</b>{/if}</label
                                 >
                             {/each}
                             {#if g.extra.length}<span class="gp__li gp__muted">({g.extra.map(u => `${unitName(u)} ${fmtRange(g.plan.ranges[u])}`).join(' · ')}, no axis)</span>{/if}
@@ -93,7 +93,7 @@
                                 {#if it.s.dots}
                                     {#each it.vals as val, k}{#if val != null}<circle cx={xOf(times[k])} cy={yOf(val, g.plan.ranges[it.s.unit])} r="3" fill={it.color} class="gp__dot" />{/if}{/each}
                                 {:else}
-                                    <path d={pathOf(it.vals, g.plan.ranges[it.s.unit])} stroke={it.color} class="gp__line" />
+                                    <path d={pathOf(it.vals, g.plan.ranges[it.s.unit])} stroke={it.color} stroke-dasharray={it.s.dashed ? '6 4' : null} class="gp__line" />
                                 {/if}
                             {/each}
                             {#each endMarks as m, k}

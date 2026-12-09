@@ -46,3 +46,13 @@ test('forecast-end marks: where the current forecast and the weather forecast en
     // no forecast at all: no marks
     assert.deepEqual(forecastEnds([0, 3].map(h => row(h, null))), []);
 });
+
+test('graph: likely largest roll and pitch in 3 h beside the significant ones (owner, 2026-12-08)', () => {
+    const rm = seriesById('rollMax'), pm = seriesById('pitchMax');
+    assert.ok(rm && pm, 'both in the list');
+    assert.equal(rm!.unit, seriesById('roll')!.unit, 'same axis as roll');
+    assert.ok(rm!.dashed && pm!.dashed, 'drawn dashed');
+    const ctx = { motion: () => ({ roll: 6, pitch: 2, rollMax: 11.5, pitchMax: 3.8 }) } as never;
+    assert.equal(rm!.get({} as never, ctx), 11.5);
+    assert.equal(pm!.get({} as never, ctx), 3.8);
+});
