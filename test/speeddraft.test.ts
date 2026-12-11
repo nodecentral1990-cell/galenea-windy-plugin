@@ -43,3 +43,14 @@ test('missing pieces: the first table, with the reason in words', () => {
     assert.ok(/type the mean draft/.test(draftBlend({ ...ship(10, 10), speedTable2Draft: null }).note));
     assert.ok(/drafts in Ship particulars/.test(draftBlend(ship(null, null)).note));
 });
+
+// owner, 2026-12-11: "mention SOG required ** kts at ** RPM"
+test('average SOG over the steaming hours and the RPM by leg', async () => {
+    const { speedSummary } = await import('../src/lib/speed');
+    const leg = (avgSog: number, hours: number, rpm: number | null) => ({ legIdx: 0, sicw: 12, rpm, fuelPerDay: null, outsideTable: false, avgLossKn: 0, avgCurAlong: 0, avgSog, hours, fuelT: null, sicwToHold: 12, rpmToHold: null, holdOutsideTable: false });
+    const s = speedSummary({ plan: {} as never, legs: [leg(12, 10, 64.2), leg(15, 10, 68), leg(9, 0, 99)], totalFuelT: null, notes: [] });
+    assert.ok(Math.abs((s.sog as number) - 13.5) < 1e-9);
+    assert.equal(s.rpm, '64–68');
+    assert.equal(speedSummary({ plan: {} as never, legs: [leg(12, 5, 70.4), leg(11, 5, 69.6)], totalFuelT: null, notes: [] }).rpm, '70');
+    assert.equal(speedSummary({ plan: {} as never, legs: [leg(12, 5, null)], totalFuelT: null, notes: [] }).rpm, null);
+});

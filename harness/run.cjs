@@ -463,6 +463,11 @@ async function go(page, name) {
         const slips = await page.locator('[data-g=wp-slip], #pane td .why').allInnerTexts();
         ok(/SOG exp/.test(wh) && /SOG req/.test(wh) && sogs.length >= 2 && sogs.every(t => /^\d+\.\d$/.test(t)), `waypoint table: SOG expected for every leg (${sogs.join(', ')})`);
         ok(slips.length >= 2 && slips.every(t => /^-?\d+\.\d%$|needs/.test(t)) && !slips.every(t => t === '0.0%'), `waypoint table: slip worked out, or says what it needs (${slips.slice(0, 4).join(', ')})`);
+        // owner, 2026-12-11: SOG and RPM in the Times summary and the voyage strip
+        const sumTxt = await page.locator('.summary').first().innerText().catch(() => '');
+        ok(/SOG \d+\.\d kn \(average\) at \d+(–\d+)? RPM/.test(sumTxt), 'Times summary: average SOG at RPM: ' + sumTxt.replace(/\s+/g, ' ').slice(0, 160));
+        const stripSog = await page.locator('[data-g=strip-sog]').innerText().catch(() => '');
+        ok(/SOG (required|for this ETA) \d+\.\d kn at \d+(–\d+)? RPM/.test(stripSog), 'voyage strip: ' + stripSog);
         await go(page, 'Weather');
         await page.waitForTimeout(300);
     }

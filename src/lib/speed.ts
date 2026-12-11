@@ -398,6 +398,26 @@ export interface SimResult {
     notes: string[];
 }
 
+/** Average SOG and the RPM the plan runs at (owner, 2026-12-11: "why there is no SOG mentioned and RPM", "mention SOG
+ *  required ** kts at ** RPM"). SOG = distance ÷ steaming hours as simulated (weather loss and current in); RPM per leg from
+ *  the speed table (one value, or the lowest–highest by leg). */
+export function speedSummary(sim: SimResult): { sog: number | null; rpm: string | null } {
+    let nm = 0;
+    let h = 0;
+    const rpms: number[] = [];
+    for (const l of sim.legs) {
+        if (!(l.hours > 0)) continue;
+        nm += l.avgSog * l.hours;
+        h += l.hours;
+        if (l.rpm != null && isFinite(l.rpm)) rpms.push(Math.round(l.rpm));
+    }
+    const sog = h > 0 ? nm / h : null;
+    if (!rpms.length) return { sog, rpm: null };
+    const lo = Math.min(...rpms);
+    const hi = Math.max(...rpms);
+    return { sog, rpm: lo === hi ? `${lo}` : `${lo}–${hi}` };
+}
+
 /**
  * Step along the route from ETD (default 30 min steps), applying the weather loss and current at
  * each step, and the planned stops (ship stopped at the waypoint, drifting). Speed mode keeps

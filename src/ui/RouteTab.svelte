@@ -67,6 +67,7 @@
     <div class="summary">
         <b>{$plan.totalNm.toFixed(1)} nm</b> · {fmtDuration($plan.totalHours)} steaming{#if $plan.totalDelayH}{` + ${fmtDuration($plan.totalDelayH)} stopped`}{/if}
         {#if $sim.totalFuelT != null}· fuel <b>{$sim.totalFuelT.toFixed(1)} t</b>{/if}
+        {#if spd.sog != null}· SOG <b data-g="sum-sog">{spd.sog.toFixed(1)} kn</b> (average){#if spd.rpm}{' at '}<b data-g="sum-rpm">{spd.rpm} RPM</b>{:else}{' '}<span class="rt-why" title="Fill in Settings → Speed, RPM and fuel">(RPM: needs your speed table)</span>{/if}{/if}
         {#if $plan.requiredSog != null}· average SOG needed <b>{$plan.requiredSog.toFixed(2)} kn</b>{/if}
         {#if $plan.eta != null}
             · ETA <b>{fmtTime($plan.eta)} UTC</b>
@@ -166,6 +167,8 @@
     import { bvsShipInfo } from '../lib/formats/bvs';
     import { addMode, ensWx, etaRange, plan, route, selectedUids, sim, thresholds, updateRoute, vessel } from '../state';
     import { etaRangeWhy, plusTime } from '../lib/etaRange';
+    import { speedSummary } from '../lib/speed';
+    $: spd = speedSummary($sim);
     import { downloadFile } from './download';
     import { droppedRouteFile } from './fileDrop';
     import WaypointTable from './WaypointTable.svelte';
@@ -321,6 +324,10 @@
     .check {
         display: block;
         margin: 6px 0;
+    }
+    .rt-why {
+        color: var(--g-text-2);
+        font-size: 11px;
     }
     .summary {
         background: var(--g-bg-2);

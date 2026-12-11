@@ -30,7 +30,7 @@
             {:else}
                 {#if worst}
                     <button type="button" class="g-voy__worst" class:is-warn={worst.level === 1} class:is-danger={worst.level === 2} data-g="strip-worst" title="Set the map to that time and show the ship's motion there" on:click={goWorst}>
-                        Worst ahead<span class="g-voy__wide"> in this forecast</span>: <b>SWH {worst.hs.toFixed(1)} m</b> <span class="g-voy__wide">on</span> {fmtTime(worst.time)} UTC
+                        Worst ahead<span class="g-voy__wide">&nbsp;in this forecast</span>: <b>SWH {worst.hs.toFixed(1)} m</b> <span class="g-voy__wide">on</span> {fmtTime(worst.time)} UTC
                     </button>
                     <span>
                         {#if worst.imoRows || worst.limitRows || worst.alertRows}
@@ -41,6 +41,9 @@
                     </span>
                 {:else}
                     <span>The forecast does not cover the rest of this voyage.</span>
+                {/if}
+                {#if spd.sog != null}
+                    <span class="g-voy__wide" data-g="strip-sog">{$route.mode === 'eta' || $plan.requiredSog != null ? 'SOG required' : 'SOG for this ETA'} <b>{($plan.requiredSog ?? spd.sog).toFixed(1)} kn</b>{#if spd.rpm}{' at '}<b>{spd.rpm} RPM</b>{/if}</span>
                 {/if}
                 {#if info}
                     <span class="g-voy__prov" data-g="strip-prov">
@@ -76,10 +79,11 @@
     import { buildRows, forecastInfo, rollPeriodFor, type WxRow } from '../lib/weather';
     import { FORECAST_OLD_H, forecastAge, worstAhead } from '../lib/voyageStrip';
     import { logEvent } from '../lib/activityLog';
-    import { lossInputs } from '../lib/speed';
+    import { lossInputs, speedSummary } from '../lib/speed';
     import { lossMethodOf } from '../lib/model';
-    import { climateTick, etaRange, phone, plan, planKey, route, tableStepH, thresholds, vessel, wxPlanKey, wxSeries, wxSweepValid } from '../state';
+    import { climateTick, etaRange, phone, plan, planKey, route, sim, tableStepH, thresholds, vessel, wxPlanKey, wxSeries, wxSweepValid } from '../state';
     import { refreshWeather, weatherBusy, WX_BY, wxOffline } from '../windy/weatherJobs';
+    $: spd = speedSummary($sim);
 
     let clock = Date.now();
     const timer = setInterval(() => (clock = Date.now()), 60_000);
