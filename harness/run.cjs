@@ -604,6 +604,26 @@ async function go(page, name) {
     await page.keyboard.press('Escape');
     await page.waitForTimeout(200);
     ok((await page.locator('.g-setwin').count()) === 0 && (await page.locator('.pp-overlay').count()) === 1, 'Esc closes the settings window first; the full-size table stays');
+    // owner, 2026-12-11 ("this table i cant adjust vertically"): moved down, its bottom stays on the screen; the top edge resizes
+    {
+        const vh = page.viewportSize().height;
+        const hb = await page.locator('.pp-overlay__head').boundingBox();
+        await page.mouse.move(hb.x + 300, hb.y + hb.height / 2);
+        await page.mouse.down();
+        await page.mouse.move(hb.x + 300, hb.y + hb.height / 2 + 420, { steps: 6 });
+        await page.mouse.up();
+        const b1 = await page.locator('.pp-overlay').boundingBox();
+        ok(b1.y > hb.y + 300 && b1.y + b1.height <= vh + 1, `full-size table moved down: bottom edge still on the screen (${Math.round(b1.y)}–${Math.round(b1.y + b1.height)} of ${vh} px)`);
+        const tg = await page.locator('.pp-overlay > .g-fw__grip--t').boundingBox();
+        await page.mouse.move(tg.x + 200, tg.y + tg.height / 2);
+        await page.mouse.down();
+        await page.mouse.move(tg.x + 200, tg.y + tg.height / 2 - 200, { steps: 6 });
+        await page.mouse.up();
+        const b2 = await page.locator('.pp-overlay').boundingBox();
+        ok(b2.height > b1.height + 150 && Math.abs(b2.y + b2.height - (b1.y + b1.height)) < 3, `top edge drag: taller (${Math.round(b1.height)} → ${Math.round(b2.height)} px), bottom stays`);
+        await page.screenshot({ path: `${out}/08g-weather-full-resized.png` });
+        await page.locator('.pp-overlay .g-fw__reset').click();
+    }
     await page.locator('.pp-overlay button', { hasText: 'Close' }).click();
     const wxRows = await page.locator('.tablewrap tbody tr').count();
     const fetches = await page.evaluate(() => window.__fetchCount);

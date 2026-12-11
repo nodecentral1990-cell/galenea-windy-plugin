@@ -133,6 +133,8 @@ function button(txt: string, title: string, cls: string): HTMLButtonElement {
     return b;
 }
 
+const GRIPS = ['r', 'b', 'c', 't'] as const;
+
 /** Make an element (position: fixed or absolute) a floating window. */
 export function floatWin(el: HTMLElement, o: FloatOpts): FloatWin {
     const minW = o.minW ?? 160;
@@ -192,7 +194,8 @@ export function floatWin(el: HTMLElement, o: FloatOpts): FloatWin {
     // resize grips
     const grips: HTMLElement[] = [];
     if (o.resize !== false) {
-        for (const g of ['r', 'b', 'c'] as const) {
+        // top edge too (owner, 2026-12-11: the weather table "i cant adjust vertically" when its bottom was below the screen)
+        for (const g of GRIPS) {
             const d = document.createElement('div');
             d.className = `g-fw__grip g-fw__grip--${g}`;
             d.title = g === 'c' ? 'Drag to resize' : g === 'r' ? 'Drag to make it wider or narrower' : 'Drag to make it taller or shorter';
@@ -202,7 +205,9 @@ export function floatWin(el: HTMLElement, o: FloatOpts): FloatWin {
     }
 
     const apply = () => {
-        const r = saved.r;
+        // a place kept from a bigger screen (or a window moved down) never leaves its bottom edge off the screen
+        const r = saved.r ? clamp(saved.r) : null;
+        if (r) saved = { ...saved, r };
         if (r) {
             el.style.left = `${r.left}px`;
             el.style.top = `${r.top}px`;
@@ -233,7 +238,13 @@ export function floatWin(el: HTMLElement, o: FloatOpts): FloatWin {
         const W = window.innerWidth;
         const H = window.innerHeight;
         const width = Math.max(minW, Math.min(W - 10, r.width));
-        return { ...r, width, left: Math.max(0, Math.min(W - 60, r.left)), top: Math.max(0, Math.min(H - 30, r.top)), height: r.height != null ? Math.max(minH, Math.min(H - 10, r.height)) : null };
+        let top = Math.max(0, Math.min(H - 30, r.top));
+        let height = r.height != null ? Math.max(minH, Math.min(H - 10, r.height)) : null;
+        if (height != null && top + height > H - 4) {
+            height = Math.max(minH, H - 4 - top);
+            if (top + height > H - 4) top = Math.max(0, H - 4 - height);
+        }
+        return { ...r, width, left: Math.max(0, Math.min(W - 60, r.left)), top, height };
     };
     const drag = (e: PointerEvent, f: (dx: number, dy: number) => void) => {
         e.preventDefault();
@@ -259,22 +270,29 @@ export function floatWin(el: HTMLElement, o: FloatOpts): FloatWin {
             apply();
         });
     };
-    const onGrip = (kind: 'r' | 'b' | 'c') => (e: PointerEvent) => {
+    const onGrip = (kind: (typeof GRIPS)[number]) => (e: PointerEvent) => {
         if (e.button !== 0) return;
         const b = el.getBoundingClientRect();
         const r0 = { ...rectNow(), height: saved.min ? saved.r?.height ?? null : Math.round(b.height) };
         if (saved.min) saved = { ...saved, min: false };
         drag(e, (dx, dy) => {
-            saved = { ...saved, r: clamp({ ...r0, width: kind === 'b' ? r0.width : r0.width + dx, height: kind === 'r' ? r0.height : (r0.height ?? b.height) + dy }) };
+            if (kind === 't') {
+                // the top edge: the bottom stays where it is
+                const h0 = r0.height ?? b.height;
+                const h = Math.max(minH, h0 - Math.max(dy, -r0.top));
+                saved = { ...saved, r: clamp({ ...r0, top: r0.top + h0 - h, height: h }) };
+            } else saved = { ...saved, r: clamp({ ...r0, width: kind === 'b' ? r0.width : r0.width + dx, height: kind === 'r' ? r0.height : (r0.height ?? b.height) + dy }) };
             apply();
         });
     };
     const gripFns = grips.map((g, i) => {
-        const f = onGrip((['r', 'b', 'c'] as const)[i]);
+        const f = onGrip(GRIPS[i]);
         g.addEventListener('pointerdown', f);
         return f;
     });
     head.addEventListener('pointerdown', onHead);
+    const onWinResize = () => saved.r && apply();
+    window.addEventListener('resize', onWinResize);
     const api: FloatWin = {
         body,
         head,
@@ -292,6 +310,7 @@ export function floatWin(el: HTMLElement, o: FloatOpts): FloatWin {
         placed: () => !!saved.r,
         destroy() {
             head?.removeEventListener('pointerdown', onHead);
+            window.removeEventListener('resize', onWinResize);
             grips.forEach((g, i) => {
                 g.removeEventListener('pointerdown', gripFns[i]);
                 g.remove();

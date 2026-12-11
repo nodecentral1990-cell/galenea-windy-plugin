@@ -1,6 +1,6 @@
 // What changed in each version, shown after an update ("What's new") and in the Info tab.
 // Newest first. Add an entry with every release.
-// Only the latest version is in the plugin (Windy's ~3 MB upload limit, 2026-12-01): 0.23.0 to 0.45.0 are the data file
+// Only the latest version is in the plugin (Windy's ~3 MB upload limit, 2026-12-01): 0.23.0 to 0.46.0 are the data file
 // data/help/release-history.json (downloaded when needed, windy/helpLoad.ts), 0.22.0 and older RELEASE-HISTORY.md.
 
 export interface ReleaseNote {
@@ -12,17 +12,16 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
     {
-        version: '0.46.0',
+        version: '0.46.1',
         date: '2026-12-11',
         notes: [
-            'Route → Times: the summary now gives the average speed over ground and the RPM, e.g. "SOG 10.8 kn (average) at 50–60 RPM" (weather loss and current included; RPM from your speed table, one figure or lowest–highest by leg).',
-            'The line under the header says "SOG required x kn at y RPM" when you work to a fixed ETA, or "SOG for this ETA x kn at y RPM" when you plan by speed per leg (computer; on phones see Route → Times).',
+            'Full-size tables and other floating windows: the top edge can now be dragged to make the window taller or shorter, and a window moved down the screen no longer hides its bottom edge below the screen (the full-size weather table could not be resized).',
         ],
     },
 ];
 
 /** Newest version whose notes are in data/help/release-history.json (downloaded only when a user comes from before it) */
-export const NEWEST_IN_HISTORY = '0.45.0';
+export const NEWEST_IN_HISTORY = '0.46.0';
 
 /** -1 / 0 / 1 for semantic versions "a.b.c" */
 export function compareVersions(a: string, b: string): number {

@@ -85,6 +85,7 @@ const CSS = String.raw`
 .g-fw__grip { position: absolute; z-index: 3; }
 .g-fw__grip--r { top: 0; right: -3px; width: 7px; height: 100%; cursor: ew-resize; }
 .g-fw__grip--b { left: 0; bottom: -3px; height: 7px; width: 100%; cursor: ns-resize; }
+.g-fw__grip--t { left: 0; top: -3px; height: 7px; width: 100%; cursor: ns-resize; }
 .g-fw__grip--c { right: -3px; bottom: -3px; width: 14px; height: 14px; cursor: nwse-resize;
   background: linear-gradient(135deg, transparent 50%, rgba(255,255,255,0.35) 50%); border-bottom-right-radius: 4px; }
 
