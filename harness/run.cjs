@@ -622,6 +622,35 @@ async function go(page, name) {
         const b2 = await page.locator('.pp-overlay').boundingBox();
         ok(b2.height > b1.height + 150 && Math.abs(b2.y + b2.height - (b1.y + b1.height)) < 3, `top edge drag: taller (${Math.round(b1.height)} → ${Math.round(b2.height)} px), bottom stays`);
         await page.screenshot({ path: `${out}/08g-weather-full-resized.png` });
+        // owner, 2026-12-11: every corner resizes; the top-left one keeps the bottom-right corner in place
+        const tl = await page.locator('.pp-overlay > .g-fw__grip--tl').boundingBox();
+        await page.mouse.move(tl.x + tl.width / 2, tl.y + tl.height / 2);
+        await page.mouse.down();
+        await page.mouse.move(tl.x + tl.width / 2 - 30, tl.y + tl.height / 2 - 100, { steps: 6 });
+        await page.mouse.up();
+        const b3 = await page.locator('.pp-overlay').boundingBox();
+        ok(b3.width > b2.width + 20 && b3.height > b2.height + 80 && Math.abs(b3.x + b3.width - (b2.x + b2.width)) < 3 && Math.abs(b3.y + b3.height - (b2.y + b2.height)) < 3, `top-left corner drag: wider and taller (${Math.round(b2.width)}×${Math.round(b2.height)} → ${Math.round(b3.width)}×${Math.round(b3.height)}), the opposite corner stays`);
+        ok((await page.locator('.pp-overlay > .g-fw__grip--tr, .pp-overlay > .g-fw__grip--bl, .pp-overlay > .g-fw__grip--c, .pp-overlay > .g-fw__grip--l').count()) === 4, 'all four corners and the left edge have a handle');
+        // owner, 2026-12-11: "the data in the table can be seen under the headers": scrolled, nothing shows through the header
+        const under = await page.evaluate(() => {
+            const wrap = document.querySelector('.pp-overlay .tablewrap');
+            wrap.style.maxHeight = '220px'; // fewer rows than fit: make it scroll
+            wrap.scrollTop = 300;
+            const rows = document.querySelectorAll('.pp-overlay thead tr');
+            const r1 = rows[0].getBoundingClientRect();
+            const r2 = rows[1].getBoundingClientRect();
+            const bad = [];
+            for (let x = r2.left + 20; x < Math.min(r2.right, window.innerWidth) - 5; x += 40) {
+                for (const y of [r1.top + 2, r1.bottom - 1, r1.bottom + 1, r2.top + 2, r2.bottom - 2]) {
+                    const el = document.elementFromPoint(x, y);
+                    if (el && el.closest('tbody')) bad.push(`${Math.round(x)},${Math.round(y)}`);
+                }
+            }
+            return { gap: Math.round(r2.top - r1.bottom), bad: bad.length, scrolled: wrap.scrollTop };
+        });
+        ok(under.scrolled > 0 && Math.abs(under.gap) <= 1 && under.bad === 0, `full-size table scrolled: header rows close together (gap ${under.gap} px), no row shows through (${under.bad} points)`);
+        await page.screenshot({ path: `${out}/08h-weather-full-header.png` });
+        await page.evaluate(() => (document.querySelector('.pp-overlay .tablewrap').style.maxHeight = ''));
         await page.locator('.pp-overlay .g-fw__reset').click();
     }
     await page.locator('.pp-overlay button', { hasText: 'Close' }).click();
@@ -961,7 +990,29 @@ async function go(page, name) {
     ok(sbBox2.width > sbBox.width + 60 && svgW1 > svgW0 + 60, `ship window resized by dragging its corner (${sbBox.width.toFixed(0)} → ${sbBox2.width.toFixed(0)} px), the diagram grows with it`);
     ok(sbBox2.height < sbBox.height, 'and made shorter: the rest scrolls inside it');
     await page.screenshot({ path: `${out}/24-ship-window-resized.png` });
+    // owner, 2026-12-11: every corner and edge of the ship window resizes (top-left: the bottom-right corner stays)
+    {
+        const s0 = await page.locator('.sb').boundingBox();
+        const g = await page.locator('.sb .sb__edge--tl').boundingBox();
+        await page.mouse.move(g.x + g.width / 2, g.y + g.height / 2);
+        await page.mouse.down();
+        await page.mouse.move(g.x + g.width / 2 + 40, g.y + g.height / 2 + 30, { steps: 5 });
+        await page.mouse.up();
+        const s1 = await page.locator('.sb').boundingBox();
+        ok((await page.locator('.sb .sb__edge').count()) === 8 && s1.width < s0.width - 30 && Math.abs(s1.x + s1.width - (s0.x + s0.width)) < 3, `ship window: 4 edges + 4 corners; top-left corner drag narrower (${Math.round(s0.width)} → ${Math.round(s1.width)} px), right edge stays`);
+    }
 
+    // owner, 2026-12-11: the ship window switch is in Motion too (the same setting as Settings → Map display)
+    {
+        await go(page, 'Motion');
+        const sw = page.locator('[data-g=motion-shipbox] input');
+        await sw.uncheck();
+        await page.waitForTimeout(150);
+        const off = await page.locator('.sb').count();
+        await sw.check();
+        await page.waitForTimeout(150);
+        ok(off === 0 && (await page.locator('.sb').count()) === 1, 'Motion: "Show the ship info window" switch hides and shows the ship window');
+    }
     // Roll step 1: roll period box with stopwatch; optional observed-roll log and fine-tuning (off by default)
     const motSec2 = await settings('Roll and pitch estimate');
     ok(/Roll period: the most important number/.test(await motSec2.innerText()), 'roll period box at the top of Roll and pitch settings');
@@ -1175,6 +1226,16 @@ async function go(page, name) {
     await page.screenshot({ path: `${out}/22b-graphs-max.png` });
     await page.locator('.gp__btn[title="Restore size"]').click();
     ok((await page.locator('.gp .gp__edge--corner').count()) === 1, 'graph window has a corner to resize it');
+    {
+        const g0 = await page.locator('.gp').boundingBox();
+        const gb = await page.locator('.gp .gp__edge--bl').boundingBox();
+        await page.mouse.move(gb.x + gb.width / 2, gb.y + gb.height / 2);
+        await page.mouse.down();
+        await page.mouse.move(gb.x + gb.width / 2 + 60, gb.y + gb.height / 2 + 40, { steps: 5 });
+        await page.mouse.up();
+        const g1 = await page.locator('.gp').boundingBox();
+        ok((await page.locator('.gp .gp__edge').count()) === 8 && g1.width < g0.width - 40 && g1.height > g0.height + 20 && Math.abs(g1.y - g0.y) < 3 && Math.abs(g1.x + g1.width - (g0.x + g0.width)) < 3, `graph window: 4 edges + 4 corners; bottom-left corner drag narrower and taller (${Math.round(g0.width)}×${Math.round(g0.height)} → ${Math.round(g1.width)}×${Math.round(g1.height)}), top and right stay`);
+    }
     await page.locator('.gp__btn[title^="Original size"]').click();
     await page.waitForTimeout(200);
     ok(Math.abs((await page.locator('.gp').boundingBox()).height - 300) < 3, 'graph window back to its original size with ↺');

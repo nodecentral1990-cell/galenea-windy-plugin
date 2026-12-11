@@ -1,12 +1,11 @@
 <!-- Voyage graphs at the bottom of the map (owner, 2026-10-29): time along the bottom (UTC), up to 3
-     graphs, each with its own list box of values. Drag the top / right edge to resize, the title bar to
+     graphs, each with its own list box of values. Drag any edge or corner to resize, the title bar to
      move; – minimise, ▢ maximise, ✕ close (reopen with 📈 Graphs in the plugin). Hover to read the
      values, click to set Windy's time there. -->
 <div class="gp pp" data-g-dim={$panelDim ? '' : null} class:gp--max={mode === 'max' && !$phone} class:gp--phone={$phone} class:gp--min={mode === 'min'} use:toBody style={boxStyle}>
     {#if mode === 'normal' && !$phone}
-        <div class="gp__edge gp__edge--top" on:pointerdown={e => resizeStart(e, 'top')} title="Drag to make the graphs taller or shorter" />
-        <div class="gp__edge gp__edge--right" on:pointerdown={e => resizeStart(e, 'right')} title="Drag to make the window wider or narrower" />
-        <div class="gp__edge gp__edge--corner" on:pointerdown={e => resizeStart(e, 'corner')} title="Drag to resize" />
+        <!-- every edge and corner (owner, 2026-12-11: "add the corner drag handle also for all windows"); "corner" = top right -->
+        {#each GP_EDGES as [k, sides, tip]}<div class="gp__edge gp__edge--{k}" on:pointerdown={e => resizeStart(e, sides)} title={tip} />{/each}
     {/if}
     <!-- svelte-ignore a11y-no-static-element-interactions -->
     <div class="gp__head" on:pointerdown={moveStart} title={$phone ? null : 'Drag to move'} on:dblclick={() => !$phone && setMode(st.mode === 'max' ? 'normal' : 'max')}>
@@ -32,7 +31,7 @@
             <button class="gp__btn" on:click|stopPropagation={() => setMode(st.mode === 'min' ? 'normal' : 'min')} title={st.mode === 'min' ? 'Restore' : 'Minimise'}><Icon name={st.mode === 'min' ? 'restore' : 'minimise'} size={13} /></button>
             <button class="gp__btn" on:click|stopPropagation={() => setMode(st.mode === 'max' ? 'normal' : 'max')} title={st.mode === 'max' ? 'Restore size' : 'Maximise'}><Icon name={st.mode === 'max' ? 'compare' : 'expand'} size={13} /></button>
         {/if}
-        {#if !$phone}<button class="gp__btn" on:click|stopPropagation={resetWin} title="Original size and place (drag the title bar to move, the top / right edge or the corner to resize)"><Icon name="reset" size={13} /></button>{/if}
+        {#if !$phone}<button class="gp__btn" on:click|stopPropagation={resetWin} title="Original size and place (drag the title bar to move, any edge or corner to resize)"><Icon name="reset" size={13} /></button>{/if}
         <button class="gp__btn gp__x" on:click|stopPropagation={close} aria-label="Close the graph window" title="Close (reopen with the graph button at the top of the plugin)"><Icon name="x" size={$phone ? 18 : 13} /></button>
     </div>
     {#if openSlot != null}
@@ -392,15 +391,37 @@
             })),
         );
     }
-    function resizeStart(e: PointerEvent, edge: 'top' | 'right' | 'corner') {
-        const { height } = st;
+    const GP_EDGES: [string, string, string][] = [
+        ['top', 'T', 'Drag to make the graphs taller or shorter'],
+        ['bottom', 'B', 'Drag to make the graphs taller or shorter'],
+        ['right', 'R', 'Drag to make the window wider or narrower'],
+        ['left', 'L', 'Drag to make the window wider or narrower'],
+        ['corner', 'TR', 'Drag to resize'],
+        ['tl', 'TL', 'Drag to resize'],
+        ['br', 'BR', 'Drag to resize'],
+        ['bl', 'BL', 'Drag to resize'],
+    ];
+    /** sides: T(op), B(ottom), R(ight), L(eft); the opposite edge stays where it is */
+    function resizeStart(e: PointerEvent, sides: string) {
+        const { height, left, bottom } = st;
         const width = w;
         drag(e, (dx, dy) =>
-            graphState.update(s => ({
-                ...s,
-                ...(edge !== 'right' ? { height: Math.max(130, Math.min(window.innerHeight - s.bottom - 40, height - dy)) } : {}),
-                ...(edge !== 'top' ? { width: Math.max(360, Math.min(window.innerWidth - s.left - 10, width + dx)) } : {}),
-            })),
+            graphState.update(s => {
+                const n = { ...s };
+                if (sides.includes('T')) n.height = Math.max(130, Math.min(window.innerHeight - s.bottom - 40, height - dy));
+                if (sides.includes('B')) {
+                    const nh = Math.max(130, height + Math.min(dy, bottom));
+                    n.bottom = bottom - (nh - height);
+                    n.height = nh;
+                }
+                if (sides.includes('R')) n.width = Math.max(360, Math.min(window.innerWidth - s.left - 10, width + dx));
+                if (sides.includes('L')) {
+                    const nw = Math.max(360, Math.min(left + width, width - dx));
+                    n.left = left + width - nw;
+                    n.width = nw;
+                }
+                return n;
+            }),
         );
     }
     /** Original design size and place (owner, 2026-11-13) */
@@ -435,29 +456,67 @@
     .gp__edge {
         position: absolute;
         z-index: 2;
-        &--corner {
-            right: -4px;
-            top: -4px;
+        &--corner,
+        &--tl,
+        &--br,
+        &--bl {
             width: 14px;
             height: 14px;
             z-index: 3;
+        }
+        &--corner {
+            right: -4px;
+            top: -4px;
             cursor: nesw-resize;
             background: linear-gradient(45deg, transparent 50%, rgba(255, 255, 255, 0.35) 50%);
             border-top-right-radius: 4px;
         }
-        &--top {
+        &--tl {
+            left: -4px;
+            top: -4px;
+            cursor: nwse-resize;
+            background: linear-gradient(315deg, transparent 50%, rgba(255, 255, 255, 0.35) 50%);
+            border-top-left-radius: 4px;
+        }
+        &--br {
+            right: -4px;
+            bottom: -4px;
+            cursor: nwse-resize;
+            background: linear-gradient(135deg, transparent 50%, rgba(255, 255, 255, 0.35) 50%);
+            border-bottom-right-radius: 4px;
+        }
+        &--bl {
+            left: -4px;
+            bottom: -4px;
+            cursor: nesw-resize;
+            background: linear-gradient(225deg, transparent 50%, rgba(255, 255, 255, 0.35) 50%);
+            border-bottom-left-radius: 4px;
+        }
+        &--top,
+        &--bottom {
             left: 0;
             right: 0;
-            top: -4px;
             height: 8px;
             cursor: ns-resize;
         }
-        &--right {
+        &--top {
+            top: -4px;
+        }
+        &--bottom {
+            bottom: -4px;
+        }
+        &--right,
+        &--left {
             top: 0;
             bottom: 0;
-            right: -4px;
             width: 8px;
             cursor: ew-resize;
+        }
+        &--right {
+            right: -4px;
+        }
+        &--left {
+            left: -4px;
         }
     }
     .gp__head {

@@ -169,9 +169,16 @@
             border-bottom: 1px solid rgba(255, 255, 255, 0.1);
             white-space: nowrap;
         }
-        th {
+        /* the two header rows stay together at the top as one block, above the rows that scroll under them
+           (owner, 2026-12-11: "the data in the table can be seen under the headers"; the 2nd row was pinned 19 px down,
+           but the first row is taller in the full-size window, so rows showed through the gap) */
+        thead {
             position: sticky;
             top: 0;
+            z-index: 3;
+            background: #333;
+        }
+        th {
             background: #333;
             text-align: left;
         }
@@ -184,10 +191,6 @@
         tr.groups th {
             text-align: center;
             background: #2a3440;
-            top: 0;
-        }
-        thead tr:nth-child(2) th {
-            top: 19px;
         }
         tbody tr:nth-child(even) td {
             background-color: rgba(255, 255, 255, 0.035);

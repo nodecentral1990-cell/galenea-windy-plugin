@@ -1,6 +1,6 @@
 // What changed in each version, shown after an update ("What's new") and in the Info tab.
 // Newest first. Add an entry with every release.
-// Only the latest version is in the plugin (Windy's ~3 MB upload limit, 2026-12-01): 0.23.0 to 0.46.0 are the data file
+// Only the latest version is in the plugin (Windy's ~3 MB upload limit, 2026-12-01): 0.23.0 to 0.46.1 are the data file
 // data/help/release-history.json (downloaded when needed, windy/helpLoad.ts), 0.22.0 and older RELEASE-HISTORY.md.
 
 export interface ReleaseNote {
@@ -12,16 +12,18 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
     {
-        version: '0.46.1',
+        version: '0.46.2',
         date: '2026-12-11',
         notes: [
-            'Full-size tables and other floating windows: the top edge can now be dragged to make the window taller or shorter, and a window moved down the screen no longer hides its bottom edge below the screen (the full-size weather table could not be resized).',
+            'Weather table and Compare table: the two header rows now stay together at the top while you scroll, so the rows no longer show through under the headings (full-size table too).',
+            'Every window (full-size tables, map keys, settings window, ship window, graph window) can be resized from any edge and any corner; each corner has a small handle.',
+            'Motion → At the map time: "Show the ship info window on the map" switch (the same one as Settings → Map display).',
         ],
     },
 ];
 
 /** Newest version whose notes are in data/help/release-history.json (downloaded only when a user comes from before it) */
-export const NEWEST_IN_HISTORY = '0.46.0';
+export const NEWEST_IN_HISTORY = '0.46.1';
 
 /** -1 / 0 / 1 for semantic versions "a.b.c" */
 export function compareVersions(a: string, b: string): number {

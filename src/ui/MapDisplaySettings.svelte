@@ -98,7 +98,7 @@
     Show the ship info window on the map (top left, drag to move)
 </label>
 <div class="fw-row">
-    <span>Floating windows: drag the title bar to move, the edges or the corner to resize; – minimise, ↺ original size, ✕ close.</span>
+    <span>Floating windows: drag the title bar to move, any edge or corner to resize; – minimise, ↺ original size, ✕ close.</span>
     <button class="pp-btn pp-btn--ghost small" title="Ship window, graphs, weather bar and the map keys closed earlier come back" on:click={showAll}>Show closed windows again</button>
     <button class="pp-btn pp-btn--ghost small" title="Every floating window back to its original size and place" on:click={resetAll}>All windows to original size</button>
 </div>

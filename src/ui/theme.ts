@@ -86,7 +86,12 @@ const CSS = String.raw`
 .g-fw__grip--r { top: 0; right: -3px; width: 7px; height: 100%; cursor: ew-resize; }
 .g-fw__grip--b { left: 0; bottom: -3px; height: 7px; width: 100%; cursor: ns-resize; }
 .g-fw__grip--t { left: 0; top: -3px; height: 7px; width: 100%; cursor: ns-resize; }
-.g-fw__grip--c { right: -3px; bottom: -3px; width: 14px; height: 14px; cursor: nwse-resize;
+.g-fw__grip--l { top: 0; left: -3px; width: 7px; height: 100%; cursor: ew-resize; }
+.g-fw__grip--tl, .g-fw__grip--tr, .g-fw__grip--bl { width: 11px; height: 11px; z-index: 4; }
+.g-fw__grip--tl { left: -3px; top: -3px; cursor: nwse-resize; background: linear-gradient(315deg, transparent 50%, rgba(255,255,255,0.35) 50%); border-top-left-radius: 4px; }
+.g-fw__grip--tr { right: -3px; top: -3px; cursor: nesw-resize; background: linear-gradient(45deg, transparent 50%, rgba(255,255,255,0.35) 50%); border-top-right-radius: 4px; }
+.g-fw__grip--bl { left: -3px; bottom: -3px; cursor: nesw-resize; background: linear-gradient(225deg, transparent 50%, rgba(255,255,255,0.35) 50%); border-bottom-left-radius: 4px; }
+.g-fw__grip--c { right: -3px; bottom: -3px; width: 14px; height: 14px; z-index: 4; cursor: nwse-resize;
   background: linear-gradient(135deg, transparent 50%, rgba(255,255,255,0.35) 50%); border-bottom-right-radius: 4px; }
 
 /* ---------- form controls ---------- */

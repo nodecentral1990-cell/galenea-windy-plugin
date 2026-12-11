@@ -133,7 +133,11 @@ function button(txt: string, title: string, cls: string): HTMLButtonElement {
     return b;
 }
 
-const GRIPS = ['r', 'b', 'c', 't'] as const;
+// every edge and every corner (owner, 2026-12-11: "add the corner drag handle also for all windows")
+const GRIPS = ['r', 'b', 'c', 't', 'l', 'tl', 'tr', 'bl'] as const;
+type Grip = (typeof GRIPS)[number];
+/** which sides each handle moves: Right, Bottom, Top, Left */
+const SIDES: Record<Grip, string> = { r: 'R', b: 'B', c: 'RB', t: 'T', l: 'L', tl: 'TL', tr: 'TR', bl: 'BL' };
 
 /** Make an element (position: fixed or absolute) a floating window. */
 export function floatWin(el: HTMLElement, o: FloatOpts): FloatWin {
@@ -198,7 +202,7 @@ export function floatWin(el: HTMLElement, o: FloatOpts): FloatWin {
         for (const g of GRIPS) {
             const d = document.createElement('div');
             d.className = `g-fw__grip g-fw__grip--${g}`;
-            d.title = g === 'c' ? 'Drag to resize' : g === 'r' ? 'Drag to make it wider or narrower' : 'Drag to make it taller or shorter';
+            d.title = SIDES[g].length === 2 ? 'Drag to resize' : g === 'r' || g === 'l' ? 'Drag to make it wider or narrower' : 'Drag to make it taller or shorter';
             el.appendChild(d);
             grips.push(d);
         }
@@ -270,18 +274,29 @@ export function floatWin(el: HTMLElement, o: FloatOpts): FloatWin {
             apply();
         });
     };
-    const onGrip = (kind: (typeof GRIPS)[number]) => (e: PointerEvent) => {
+    const onGrip = (kind: Grip) => (e: PointerEvent) => {
         if (e.button !== 0) return;
         const b = el.getBoundingClientRect();
         const r0 = { ...rectNow(), height: saved.min ? saved.r?.height ?? null : Math.round(b.height) };
         if (saved.min) saved = { ...saved, min: false };
         drag(e, (dx, dy) => {
-            if (kind === 't') {
+            const sd = SIDES[kind];
+            const h0 = r0.height ?? b.height;
+            let { left, top, width } = r0;
+            let height: number | null = r0.height;
+            if (sd.includes('R')) width = r0.width + dx;
+            if (sd.includes('L')) {
+                // the left edge: the right edge stays where it is
+                width = Math.max(minW, r0.width - Math.max(dx, -r0.left));
+                left = r0.left + r0.width - width;
+            }
+            if (sd.includes('B')) height = h0 + dy;
+            if (sd.includes('T')) {
                 // the top edge: the bottom stays where it is
-                const h0 = r0.height ?? b.height;
-                const h = Math.max(minH, h0 - Math.max(dy, -r0.top));
-                saved = { ...saved, r: clamp({ ...r0, top: r0.top + h0 - h, height: h }) };
-            } else saved = { ...saved, r: clamp({ ...r0, width: kind === 'b' ? r0.width : r0.width + dx, height: kind === 'r' ? r0.height : (r0.height ?? b.height) + dy }) };
+                height = Math.max(minH, h0 - Math.max(dy, -r0.top));
+                top = r0.top + h0 - height;
+            }
+            saved = { ...saved, r: clamp({ ...r0, left, top, width, height }) };
             apply();
         });
     };

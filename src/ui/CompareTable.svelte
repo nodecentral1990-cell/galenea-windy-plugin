@@ -128,17 +128,19 @@
             text-align: left;
             white-space: nowrap;
         }
-        thead th {
+        /* both header rows pinned together as one block (see WeatherTable, 2026-12-11) */
+        thead {
             position: sticky;
             top: 0;
+            z-index: 3;
+            background: #333;
+        }
+        thead th {
             background: #333;
         }
         tr.groups th {
             text-align: center;
             background: #2a3440;
-        }
-        thead tr:nth-child(2) th {
-            top: 21px;
         }
         .g {
             border-left: 2px solid rgba(255, 255, 255, 0.35);

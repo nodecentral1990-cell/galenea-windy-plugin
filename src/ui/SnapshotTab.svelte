@@ -20,6 +20,14 @@
     <button class="pp-btn pp-btn--ghost small" on:click={() => setTime(Date.now())} title="The present time">Now</button>
     {#if $plan.etd != null}<button class="pp-btn pp-btn--ghost small" on:click={() => setTime($plan.etd ?? Date.now())} title="The ETD at the first waypoint">ETD</button>{/if}
 </div>
+<!-- the same switch as Settings → Map display (owner, 2026-12-11: "the ship info window option in setting, can you add that to
+     motion tab also"); computers only: phones show no floating ship window -->
+{#if !$phone}
+    <label class="check sn-shipwin" data-g="motion-shipbox" title="Route name, times in UTC, the ship and swell / sea / wind / current at the slider time; the same switch is in Settings → Map display">
+        <input type="checkbox" bind:checked={$showShipBox} />
+        Show the ship info window on the map (same diagram, drag to move)
+    </label>
+{/if}
 {#if !pos}
     <div class="g-empty"><Icon name="motion" size={30} /><p>Pick a time inside the voyage (between ETD and ETA) with the buttons above or Windy's time slider, to see the ship's planned position and the weather there. {#if !$wxSeries.length}Get the forecast in the Weather section first.{/if}</p></div>
 {:else}
@@ -80,7 +88,7 @@
     import { checkLimits, rollPeriodFor, sampleSeries, waveSystems, type WxPoint } from '../lib/weather';
     import { checkWaveSystem, PHENOMENON_LABEL } from '../lib/circ1228';
     import { norm180 } from '../lib/geo';
-    import { flagColors, plan, planKey, route, shipStyle, sweepKey, thresholds, timelineTs, vessel, wxPlanKey, wxSeries, wxSweepValid } from '../state';
+    import { flagColors, phone, plan, planKey, route, shipStyle, showShipBox, sweepKey, thresholds, timelineTs, vessel, wxPlanKey, wxSeries, wxSweepValid } from '../state';
     import RiskPolar from './RiskPolar.svelte';
     import LivePolar from './LivePolar.svelte';
     import Gear from './base/Gear.svelte';
@@ -199,6 +207,13 @@
     .lv2 {
         color: #ff6b6b;
         font-weight: bold;
+    }
+    .sn-shipwin {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        margin: 2px 0 6px;
+        font-size: 12px;
     }
     .mt {
         display: flex;

@@ -2,17 +2,17 @@
      at the planned position for Windy's slider time, and wind / sea / swell / current.
      One diagram: danger sectors, sea / swell flags, wind barb, current and the ship (RiskPolar). -->
 <div class="sb pp" use:toBody data-g-dim={$panelDim ? '' : null} style="left:{x}px;top:{y}px;width:{w}px;{boxH != null && !small ? `height:${boxH}px;` : ''}">
-    <div class="sb__head" on:pointerdown={dragStart} title="Drag to move; drag the right or bottom edge to resize">
+    <div class="sb__head" on:pointerdown={dragStart} title="Drag to move; drag any edge or corner to resize">
         <b class="sb__name">{routeName || 'Passagewise'}</b>
         <Hint title="Ship window" size={14}>
             <p><b>From</b> = where it comes from, °T (relative to the bow in brackets). <b>Te</b> = encounter period at the course and the speed through the water. Flags and barb point in from where they come; orange dashed: where the current <b>sets</b>.</p>
-            <p>Windy's <b>← / →</b> keys step the forecast time; the ship and weather move with it. Drag the title bar to move, the right or bottom edge (or the corner) to resize.</p>
+            <p>Windy's <b>← / →</b> keys step the forecast time; the ship and weather move with it. Drag the title bar to move, any edge or corner to resize.</p>
             <p>Sectors: from Sea, Swell 1 and Swell 2 (IMO MSC.1/Circ.1228, advisory). Roll / pitch: the plugin's estimate.</p>
         </Hint>
         {#if onNow}<button class="sb__btn sb__nowbtn" on:click|stopPropagation={onNow} title="Set the map to the present time (computer clock, UTC) with the ship in the middle"><Icon name="clock" size={12} /> Now</button>{/if}
         {#if onSettings}<button class="sb__btn" data-g="gear" aria-label="Settings: ship window, symbols, colours, polar diagram" on:click|stopPropagation={e => onSettings?.(e.currentTarget.closest('.sb'))} title="Settings for this window: ship symbols, colours, polar diagram (opens beside it)"><Icon name="gear" size={13} /></button>{/if}
         <button class="sb__btn" on:click|stopPropagation={() => (small = !small)} title={small ? 'Show it again (size before minimising)' : 'Minimise'}><Icon name={small ? 'restore' : 'minimise'} size={13} /></button>
-        <button class="sb__btn" on:click|stopPropagation={resetBox} title="Original size and place (drag the title bar to move, the right / bottom edge or the corner to resize)"><Icon name="reset" size={13} /></button>
+        <button class="sb__btn" on:click|stopPropagation={resetBox} title="Original size and place (drag the title bar to move, any edge or corner to resize)"><Icon name="reset" size={13} /></button>
         <button class="sb__btn" on:click|stopPropagation={onClose} title="Hide (switch back on in Settings → Map display)"><Icon name="x" size={13} /></button>
     </div>
     <div class="sb__times">
@@ -61,9 +61,8 @@
         {/if}
         </div>
     {/if}
-    <div class="sb__edge sb__edge--r" on:pointerdown={e => resizeStart(e, 'r')} title="Drag to make the window wider or narrower" />
-    <div class="sb__edge sb__edge--b" on:pointerdown={e => resizeStart(e, 'b')} title="Drag to make the window taller or shorter" />
-    <div class="sb__edge sb__edge--c" on:pointerdown={e => resizeStart(e, 'c')} title="Drag to resize" />
+    <!-- every edge and corner (owner, 2026-12-11: "add the corner drag handle also for all windows") -->
+    {#each EDGES as [k, sides, tip]}<div class="sb__edge sb__edge--{k}" on:pointerdown={e => resizeStart(e, sides)} title={tip} />{/each}
 </div>
 <svelte:window bind:innerHeight={innerH} />
 
@@ -156,17 +155,40 @@
             /* not remembered */
         }
     }
-    function resizeStart(e: PointerEvent, edge: 'r' | 'b' | 'c') {
+    const EDGES: [string, string, string][] = [
+        ['r', 'R', 'Drag to make the window wider or narrower'],
+        ['l', 'L', 'Drag to make the window wider or narrower'],
+        ['b', 'B', 'Drag to make the window taller or shorter'],
+        ['t', 'T', 'Drag to make the window taller or shorter'],
+        ['c', 'RB', 'Drag to resize'],
+        ['tl', 'TL', 'Drag to resize'],
+        ['tr', 'TR', 'Drag to resize'],
+        ['bl', 'BL', 'Drag to resize'],
+    ];
+    /** sides: R(ight), L(eft), B(ottom), T(op); the opposite edge stays where it is */
+    function resizeStart(e: PointerEvent, sides: string) {
         e.preventDefault();
         e.stopPropagation();
         const sx = e.clientX;
         const sy = e.clientY;
+        const x0 = x;
+        const y0 = y;
         const w0 = w;
         const box = (e.currentTarget as HTMLElement).parentElement as HTMLElement;
         const h0 = box.getBoundingClientRect().height;
         const move = (ev: PointerEvent) => {
-            if (edge !== 'b') w = Math.max(260, Math.min(window.innerWidth - x - 8, w0 + ev.clientX - sx));
-            if (edge !== 'r') h = Math.max(160, Math.min(window.innerHeight - y - 8, h0 + ev.clientY - sy));
+            const dx = ev.clientX - sx;
+            const dy = ev.clientY - sy;
+            if (sides.includes('R')) w = Math.max(260, Math.min(window.innerWidth - x0 - 8, w0 + dx));
+            if (sides.includes('L')) {
+                w = Math.max(260, Math.min(x0 + w0, w0 - dx));
+                x = x0 + w0 - w;
+            }
+            if (sides.includes('B')) h = Math.max(160, Math.min(window.innerHeight - y0 - 8, h0 + dy));
+            if (sides.includes('T')) {
+                h = Math.max(160, Math.min(y0 + h0, h0 - dy));
+                y = y0 + h0 - h;
+            }
         };
         const up = () => {
             window.removeEventListener('pointermove', move);
@@ -244,26 +266,67 @@
     .sb__edge {
         position: absolute;
         z-index: 2;
-        &--r {
+        &--r,
+        &--l {
             top: 8px;
             bottom: 8px;
-            right: -4px;
             width: 8px;
             cursor: ew-resize;
         }
-        &--b {
+        &--r {
+            right: -4px;
+        }
+        &--l {
+            left: -4px;
+        }
+        &--b,
+        &--t {
             left: 8px;
             right: 8px;
-            bottom: -4px;
             height: 8px;
             cursor: ns-resize;
         }
+        &--b {
+            bottom: -4px;
+        }
+        &--t {
+            top: -4px;
+        }
+        &--c,
+        &--tl,
+        &--tr,
+        &--bl {
+            width: 13px;
+            height: 13px;
+            z-index: 3;
+        }
         &--c {
-            right: -5px;
-            bottom: -5px;
-            width: 14px;
-            height: 14px;
+            right: -4px;
+            bottom: -4px;
             cursor: nwse-resize;
+            background: linear-gradient(135deg, transparent 50%, rgba(255, 255, 255, 0.35) 50%);
+            border-bottom-right-radius: 4px;
+        }
+        &--tl {
+            left: -4px;
+            top: -4px;
+            cursor: nwse-resize;
+            background: linear-gradient(315deg, transparent 50%, rgba(255, 255, 255, 0.35) 50%);
+            border-top-left-radius: 4px;
+        }
+        &--tr {
+            right: -4px;
+            top: -4px;
+            cursor: nesw-resize;
+            background: linear-gradient(45deg, transparent 50%, rgba(255, 255, 255, 0.35) 50%);
+            border-top-right-radius: 4px;
+        }
+        &--bl {
+            left: -4px;
+            bottom: -4px;
+            cursor: nesw-resize;
+            background: linear-gradient(225deg, transparent 50%, rgba(255, 255, 255, 0.35) 50%);
+            border-bottom-left-radius: 4px;
         }
     }
     .sb__head {
