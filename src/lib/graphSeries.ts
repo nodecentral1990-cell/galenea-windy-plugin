@@ -2,7 +2,7 @@
 // (time along x, value along y). Directions are drawn as dots (they jump at 360°).
 
 import type { Vessel } from './model';
-import { fromTable } from './speed';
+import { fromTable, speedTableFor } from './speed';
 import { encounterOf, seaDirOf, type WxRow } from './weather';
 import { sprayIcing } from './icing';
 
@@ -38,7 +38,7 @@ export const GRAPH_SERIES: GraphSeries[] = [
     { id: 'sog', label: 'SOG', unit: 'kn', group: 'Ship', get: r => v(r.sog ?? r.speedKn) },
     { id: 'sicw', label: 'SiCW (speed in calm water)', unit: 'kn', group: 'Ship', get: r => (r.stopped ? 0 : v(r.sicw)) },
     { id: 'loss', label: 'Weather speed loss', unit: 'kn', group: 'Ship', get: r => v(r.lossKn) },
-    { id: 'rpm', label: 'RPM (from your table)', unit: 'rpm', group: 'Ship', why: c => (!c.vessel.speedTable?.length ? 'needs the RPM / speed table' : null), get: (r, c) => (r.sicw == null || r.stopped ? null : v(fromTable(c.vessel.speedTable, r.sicw)?.rpm)) },
+    { id: 'rpm', label: 'RPM (from your table)', unit: 'rpm', group: 'Ship', why: c => (!c.vessel.speedTable?.length ? 'needs the RPM / speed table' : null), get: (r, c) => (r.sicw == null || r.stopped ? null : v(fromTable(speedTableFor(c.vessel), r.sicw)?.rpm)) },
     {
         id: 'slip',
         label: 'Slip (from RPM and pitch)',
@@ -47,14 +47,14 @@ export const GRAPH_SERIES: GraphSeries[] = [
         why: c => (!c.vessel.pitch ? 'needs the propeller pitch (Ship particulars)' : !c.vessel.speedTable?.length ? 'needs the RPM / speed table' : null),
         get: (r, c) => {
             if (r.sicw == null || r.stopped || !c.vessel.pitch) return null;
-            const rpm = fromTable(c.vessel.speedTable, r.sicw)?.rpm;
+            const rpm = fromTable(speedTableFor(c.vessel), r.sicw)?.rpm;
             if (!rpm) return null;
             const eng = (c.vessel.pitch * rpm * 60) / 1852;
             return eng > 0 ? ((eng - stw(r)) / eng) * 100 : null;
         },
     },
-    { id: 'power', label: 'Engine power (from your table)', unit: 'kW', group: 'Ship', get: (r, c) => (r.sicw == null || r.stopped ? null : v(fromTable(c.vessel.speedTable, r.sicw)?.powerKw)) },
-    { id: 'fuel', label: 'Fuel per day (from your table)', unit: 't/day', group: 'Ship', get: (r, c) => (r.sicw == null || r.stopped ? null : v(fromTable(c.vessel.speedTable, r.sicw)?.fuel)) },
+    { id: 'power', label: 'Engine power (from your table)', unit: 'kW', group: 'Ship', get: (r, c) => (r.sicw == null || r.stopped ? null : v(fromTable(speedTableFor(c.vessel), r.sicw)?.powerKw)) },
+    { id: 'fuel', label: 'Fuel per day (from your table)', unit: 't/day', group: 'Ship', get: (r, c) => (r.sicw == null || r.stopped ? null : v(fromTable(speedTableFor(c.vessel), r.sicw)?.fuel)) },
     { id: 'windKn', label: 'Wind speed', unit: 'kn', group: 'Wind', get: r => v(r.wx?.windKn) },
     { id: 'gustKn', label: 'Gust', unit: 'kn', group: 'Wind', get: r => v(r.wx?.gustKn) },
     { id: 'windDir', label: 'Wind direction (from)', unit: '°', group: 'Wind', dots: true, get: r => v(r.wx?.windDir) },

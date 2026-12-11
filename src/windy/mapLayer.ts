@@ -4,6 +4,8 @@
 
 import { map } from '@windy/map';
 
+import { quietClicks, setNearOurs } from './clickGuard';
+
 import { fmtLat, fmtLon, fmtTime } from '../lib/format';
 import { legPolyline } from '../lib/geo';
 import type { PlanCalc, Route, ShipPosition } from '../lib/model';
@@ -113,6 +115,8 @@ export class RouteLayer {
         map.on('zoomend', this.onView);
         map.on('click', this.onClick);
         map.on('contextmenu', this.onContext);
+        // a click on a waypoint symbol is ours: no Windy weather flag (clickGuard.ts)
+        setNearOurs((x, y) => !!this.waypointAt({ x, y } as L.Point));
     }
 
     /** Waypoint under a screen point, if any. */
@@ -286,24 +290,75 @@ export class RouteLayer {
 
     private bindMarker(m: L.Marker, uid: string): void {
         this.bindDom(m, uid);
-        m.on('click', (e: unknown) => this.cb.onSelect(uid, isAdditive((e as L.LeafletMouseEvent).originalEvent)));
+        m.on('click', (e: unknown) => {
+            quietClicks();
+            this.cb.onSelect(uid, isAdditive((e as L.LeafletMouseEvent).originalEvent));
+        });
+        // Dragging a waypoint (owner's report, 2026-12-10: "when i move a waypoint, the screen glitches a lot and sometime
+        // moves away from the actual waypoint position"): the map itself is held still during the drag, a light rubber band
+        // to the neighbouring waypoints follows the mouse at once, and the whole route (table, ships, weather) is worked out
+        // again only a few times a second and once more on release. No Windy weather flag on the release click.
         m.on('dragstart', () => {
             this.dragging = uid;
+            quietClicks(60_000);
+            try {
+                (map as unknown as { dragging?: { disable(): void } }).dragging?.disable();
+            } catch {
+                /* the map moves along: still works */
+            }
         });
         m.on('drag', () => {
             const ll = m.getLatLng();
             this.showReadout(ll.lat, ll.lng);
-            cancelAnimationFrame(this.raf);
-            this.raf = requestAnimationFrame(() => this.cb.onMove(uid, ll.lat, ll.lng, false));
+            this.rubberBand(uid, ll.lat, ll.lng);
+            const t = Date.now();
+            if (t - this.lastDragMove > 160) {
+                this.lastDragMove = t;
+                cancelAnimationFrame(this.raf);
+                this.raf = requestAnimationFrame(() => this.cb.onMove(uid, ll.lat, ll.lng, false));
+            }
         });
         m.on('dragend', () => {
             const ll = m.getLatLng();
             this.dragging = null;
             this.hideReadout();
+            this.clearRubber();
             cancelAnimationFrame(this.raf);
+            try {
+                (map as unknown as { dragging?: { enable(): void } }).dragging?.enable();
+            } catch {
+                /* never disabled */
+            }
+            quietClicks(800, true);
             this.cb.onMove(uid, ll.lat, ll.lng, true);
             this.cb.onSelect(uid, false);
         });
+    }
+
+    private lastDragMove = 0;
+    private rubber: L.Polyline[] = [];
+    /** Thin dashed lines from the neighbouring waypoints to the waypoint being dragged */
+    private rubberBand(uid: string, lat: number, lon: number): void {
+        try {
+            const i = this.wpPts.findIndex(w => w.uid === uid);
+            const ends = [this.wpPts[i - 1], this.wpPts[i + 1]].filter(Boolean) as { lat: number; lon: number }[];
+            if (this.rubber.length !== ends.length) {
+                this.clearRubber();
+                this.rubber = ends.map(() => L.polyline([], { color: '#ffffff', weight: 2, opacity: 0.9, dashArray: '4 4', interactive: false }).addTo(map));
+            }
+            ends.forEach((e, k) => this.rubber[k].setLatLngs([[e.lat, e.lon], [lat, lon]] as never));
+        } catch {
+            /* the route redraw still shows the move */
+        }
+    }
+    private clearRubber(): void {
+        for (const l of this.rubber)
+            try {
+                l.remove();
+            } catch {
+                /* gone */
+            }
+        this.rubber = [];
     }
 
     private showReadout(lat: number, lon: number): void {
@@ -454,6 +509,8 @@ export class RouteLayer {
         map.off('zoomend', this.onView);
         map.off('click', this.onClick);
         map.off('contextmenu', this.onContext);
+        setNearOurs(null);
+        this.clearRubber();
         this.clearLines();
         this.labels.forEach(l => l.remove());
         this.wpMarkers.forEach(m => m.remove());

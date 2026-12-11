@@ -2,23 +2,51 @@
 {#if !part || part === 'table'}
 <h5>Your RPM / speed / fuel table</h5>
 <p class="pp-note">Enter RPM, speed in calm water (SiCW), fuel per day and (optional) engine power for a few engine settings. Saved with the ship profile.</p>
+<label class="tdraft" data-g="table-draft">Mean draft this table is for (m) <input class="num" type="number" step="0.1" min="0" value={$vessel.speedTableDraft ?? ''} placeholder="any" on:change={e => setDraft('speedTableDraft', e)} /></label>
 <div class="pp-scroll tw">
     <table class="tbl speedtable">
         <thead><tr><th>RPM</th><th>SiCW kn</th><th>Fuel t/day</th><th title="Engine power at this setting, kW (optional; shown in the graphs)">Power kW</th><th /></tr></thead>
         <tbody>
             {#each rows as r, i}
                 <tr>
-                    <td><input class="num" type="number" step="1" value={r.rpm ?? ''} on:change={e => setRow(i, 'rpm', e)} /></td>
-                    <td><input class="num" type="number" step="0.1" value={r.sicw ?? ''} on:change={e => setRow(i, 'sicw', e)} /></td>
-                    <td><input class="num" type="number" step="0.1" value={r.fuel ?? ''} on:change={e => setRow(i, 'fuel', e)} /></td>
-                    <td><input class="num" type="number" step="10" value={r.powerKw ?? ''} on:change={e => setRow(i, 'powerKw', e)} /></td>
-                    <td><button class="icon" title="Remove" on:click={() => removeRow(i)}><Icon name="x" size={13} /></button></td>
+                    <td><input class="num" type="number" step="1" value={r.rpm ?? ''} on:change={e => setRow('speedTable', i, 'rpm', e)} /></td>
+                    <td><input class="num" type="number" step="0.1" value={r.sicw ?? ''} on:change={e => setRow('speedTable', i, 'sicw', e)} /></td>
+                    <td><input class="num" type="number" step="0.1" value={r.fuel ?? ''} on:change={e => setRow('speedTable', i, 'fuel', e)} /></td>
+                    <td><input class="num" type="number" step="10" value={r.powerKw ?? ''} on:change={e => setRow('speedTable', i, 'powerKw', e)} /></td>
+                    <td><button class="icon" title="Remove" on:click={() => removeRow('speedTable', i)}><Icon name="x" size={13} /></button></td>
                 </tr>
             {/each}
         </tbody>
     </table>
 </div>
-<button class="pp-btn pp-btn--ghost" on:click={addRow}><Icon name="plus" size={14} /> Add a row</button>
+<button class="pp-btn pp-btn--ghost" on:click={() => addRow('speedTable')}><Icon name="plus" size={14} /> Add a row</button>
+<h5>Second table at another draft (optional, e.g. ballast)</h5>
+<div class="pp-note g-hl">A lighter ship makes more speed at the same RPM. Give a second table at another mean draft and the plugin blends the two by the
+    present mean draft in Ship particulars. <Hint title="Speed at different drafts"><p>Fill in the same RPM as far as you can, the speed in calm water and the fuel
+    <b>at the other draft</b> (e.g. the ballast sea trial or model test, or your own noon reports in good weather), and type the mean draft of each table.
+    For each RPM the plugin then takes the speed, fuel and power <b>between the two tables, in proportion to the present mean draft</b> (forward + aft ÷ 2 in
+    Ship particulars). Outside the two drafts the nearer table is used as it is (never stretched). With one table only, the same table is used at every
+    draft: the plugin does <b>not</b> guess the draft effect, because at the same RPM it depends on the hull and the propeller (trim, propeller immersion).
+    Used everywhere speed comes from RPM: Route, Speed &amp; fuel, graphs, safe plan, optimiser.</p></Hint></div>
+<label class="tdraft" data-g="table2-draft">Mean draft of the second table (m) <input class="num" type="number" step="0.1" min="0" value={$vessel.speedTable2Draft ?? ''} placeholder="none" on:change={e => setDraft('speedTable2Draft', e)} /></label>
+<div class="pp-scroll tw">
+    <table class="tbl speedtable speedtable2">
+        <thead><tr><th>RPM</th><th>SiCW kn</th><th>Fuel t/day</th><th title="Engine power at this setting, kW (optional; shown in the graphs)">Power kW</th><th /></tr></thead>
+        <tbody>
+            {#each rows2 as r, i}
+                <tr>
+                    <td><input class="num" type="number" step="1" value={r.rpm ?? ''} on:change={e => setRow('speedTable2', i, 'rpm', e)} /></td>
+                    <td><input class="num" type="number" step="0.1" value={r.sicw ?? ''} on:change={e => setRow('speedTable2', i, 'sicw', e)} /></td>
+                    <td><input class="num" type="number" step="0.1" value={r.fuel ?? ''} on:change={e => setRow('speedTable2', i, 'fuel', e)} /></td>
+                    <td><input class="num" type="number" step="10" value={r.powerKw ?? ''} on:change={e => setRow('speedTable2', i, 'powerKw', e)} /></td>
+                    <td><button class="icon" title="Remove" on:click={() => removeRow('speedTable2', i)}><Icon name="x" size={13} /></button></td>
+                </tr>
+            {/each}
+        </tbody>
+    </table>
+</div>
+<button class="pp-btn pp-btn--ghost" on:click={() => addRow('speedTable2')}><Icon name="plus" size={14} /> Add a row to the second table</button>
+<p class="pp-note" data-g="draft-blend-note">{blend.note}</p>
 {/if}
 {#if !part || part === 'barred'}
 <h5>Lowest and highest RPM</h5>
@@ -90,12 +118,19 @@
     export let part: string | null = null;
     import Hint from './base/Hint.svelte';
     import { currentsOn, lossMethodOf, type BarredRpm, type SpeedRow } from '../lib/model';
-    import { lossInputs } from '../lib/speed';
+    import { draftBlend, lossInputs } from '../lib/speed';
     import { planKey, route, updateRoute, vessel, wxPlanKey, wxSeries, wxSweepValid } from '../state';
     import { derived } from 'svelte/store';
 
     const weatherReady = derived([wxSeries, wxPlanKey, planKey], ([s, a, b]) => s.length > 0 && a === b);
     $: rows = $vessel.speedTable ?? [];
+    $: rows2 = $vessel.speedTable2 ?? [];
+    $: blend = draftBlend($vessel);
+    function setDraft(k: 'speedTableDraft' | 'speedTable2Draft', e: Event) {
+        const t = (e.currentTarget as HTMLInputElement).value.trim();
+        const n = t === '' ? null : Number(t);
+        vessel.update(v => ({ ...v, [k]: n != null && isFinite(n) && n > 0 ? n : null }));
+    }
     $: barred = $vessel.barredRpm ?? [];
     function setBarred(i: number, k: keyof BarredRpm, e: Event) {
         const s = (e.target as HTMLInputElement).value.trim();
@@ -122,26 +157,36 @@
 
     const selLoss = (e: Event) => (e.target as HTMLSelectElement).value as 'manual' | 'kwon';
 
-    function setRow(i: number, k: keyof SpeedRow, e: Event) {
+    type TableKey = 'speedTable' | 'speedTable2';
+    function setRow(t: TableKey, i: number, k: keyof SpeedRow, e: Event) {
         const s = (e.target as HTMLInputElement).value.trim();
         const n = s === '' ? null : Number(s);
         vessel.update(v => {
-            const t = [...(v.speedTable ?? [])];
-            t[i] = { ...t[i], [k]: n != null && isFinite(n) ? n : null };
-            return { ...v, speedTable: t };
+            const rows = [...(v[t] ?? [])];
+            rows[i] = { ...rows[i], [k]: n != null && isFinite(n) ? n : null };
+            return { ...v, [t]: rows };
         });
     }
 
-    function addRow() {
-        vessel.update(v => ({ ...v, speedTable: [...(v.speedTable ?? []), { rpm: null, sicw: null, fuel: null }] }));
+    function addRow(t: TableKey) {
+        vessel.update(v => ({ ...v, [t]: [...(v[t] ?? []), { rpm: null, sicw: null, fuel: null }] }));
     }
 
-    function removeRow(i: number) {
-        vessel.update(v => ({ ...v, speedTable: (v.speedTable ?? []).filter((_, j) => j !== i) }));
+    function removeRow(t: TableKey, i: number) {
+        vessel.update(v => ({ ...v, [t]: (v[t] ?? []).filter((_, j) => j !== i) }));
     }
 </script>
 
 <style lang="less">
+    .tdraft {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        margin: 4px 0;
+        input {
+            width: 70px;
+        }
+    }
     .rpm-lim {
         display: flex;
         flex-wrap: wrap;

@@ -44,6 +44,9 @@ export function showPressureLines(): void {
 export const PAUSED =
     "Paused: this Windy tab is hidden or the window is minimised. Browsers stop drawing hidden pages, and currents / visibility can only be read from Windy's drawn map. It carries on by itself, from where it stopped, as soon as this tab is on screen again. Keep it visible while it reads (not minimised; a window completely covered by others can count as hidden too).";
 
+/** When each of Windy's layers was last read along the route (owner, 2026-12-10: "a display of date and time the respective
+ *  values were read ... min or hrs ago") */
+export const layerReadAt = writable<Partial<Record<SweepKind, { at: number; n: number; of: number }>>>({});
 export const KIND_LABEL: Record<SweepKind, string> = { currents: 'Ocean currents', visibility: 'Visibility', wind100: '100 m wind', sea: 'Wind sea (wind waves)' };
 
 freeForecast.subscribe(setFreeFill);
@@ -196,7 +199,7 @@ export async function refreshWeather(opts: { fresh?: boolean; title?: string; qu
     // app: no Windy map to read (sea, currents and visibility come with the Open-Meteo download)
     const layers = auto.readMap && !quiet && !IS_APP;
     const steps = [(IS_APP ? 'Forecast (Open-Meteo: ECMWF IFS, waves, sea, currents, visibility)' : 'Forecast (Windy ECMWF + waves)' + (auto.extras ? ', wind sea, currents, visibility' : '')), ...(layers ? [KIND_LABEL.sea, KIND_LABEL.currents, KIND_LABEL.visibility] : [])];
-    if (!quiet) workStart(opts.title ?? 'Getting the weather along the route', steps, sig);
+    if (!quiet) workStart(opts.title ?? 'Getting the weather along the route', steps, sig, true);
     const t0 = Date.now();
     try {
         if (opts.fresh) {
@@ -491,7 +494,7 @@ export async function readLayer(kind: SweepKind): Promise<void> {
     if (get(weatherBusy)) return;
     weatherBusy.set(true);
     signal = { cancelled: false };
-    workStart(`Reading ${KIND_LABEL[kind].toLowerCase()} from Windy's map`, [KIND_LABEL[kind]], signal);
+    workStart(`Reading ${KIND_LABEL[kind].toLowerCase()} from Windy's map`, [KIND_LABEL[kind]], signal, true);
     try {
         weatherStatus.set(await readLayerNow(kind));
     } finally {
@@ -535,6 +538,7 @@ async function readLayerNow(kind: SweepKind): Promise<string> {
             updateRoute(r => (r.useCurrents = true));
         }
         const rep = lastSweepReport[kind];
+        if (res.size) layerReadAt.update(m => ({ ...m, [kind]: { at: Date.now(), n: res.size, of: pts.length } }));
         logEvent('layer', `${KIND_LABEL[kind]}: read at ${res.size} of ${pts.length} times`, rep);
         if (kind === 'sea' && !res.size)
             return `Sea (wind waves): Windy's wave readings could not be matched with the forecast (Windy's answer: ${rep?.sample ?? '?'}), so the sea stays worked out from SWH and the swells. Please send a screenshot of this line via "Report a problem".`;

@@ -130,7 +130,7 @@ export function rpmAdviceText(vessel: Vessel, wanted: number | null | undefined,
     const a = adviseRpm(vessel, wanted);
     if (!a || !a.issue || wanted == null) return '';
     const kn = (r: number) => {
-        const v = sicwForRpm(vessel.speedTable, r);
+        const v = sicwForRpm(speedTableFor(vessel), r);
         return v != null ? ` (about ${v.toFixed(1)} kn in calm water)` : '';
     };
     const w = Math.round(wanted);
@@ -154,6 +154,85 @@ export function sicwForRpm(table: SpeedRow[] | undefined, rpm: number): number |
     const f = (rpm - (a.rpm as number)) / ((b.rpm as number) - (a.rpm as number) || 1);
     return (a.sicw as number) + ((b.sicw as number) - (a.sicw as number)) * f;
 }
+
+/** Any column of the owner's table for an RPM, linear between rows (not beyond the table's RPM range). */
+function valueForRpm(table: SpeedRow[], rpm: number, k: 'sicw' | 'fuel' | 'powerKw'): number | null {
+    const pts = table.filter(r => r.rpm != null && r[k] != null && isFinite(r.rpm) && isFinite(r[k] as number)).sort((a, b) => (a.rpm as number) - (b.rpm as number));
+    if (!pts.length || rpm < (pts[0].rpm as number) - 1e-9 || rpm > (pts[pts.length - 1].rpm as number) + 1e-9) return null;
+    if (pts.length === 1) return pts[0][k] as number;
+    let i = pts.findIndex(r => (r.rpm as number) >= rpm);
+    if (i <= 0) i = 1;
+    const a = pts[i - 1];
+    const b = pts[i];
+    const f = (rpm - (a.rpm as number)) / ((b.rpm as number) - (a.rpm as number) || 1);
+    return (a[k] as number) + ((b[k] as number) - (a[k] as number)) * f;
+}
+
+/** Mean draft from the forward and aft drafts in Ship particulars, m (one of them when only one is typed). */
+export function meanDraft(v: Vessel): number | null {
+    const f = v.draftFwd, a = v.draftAft;
+    if (f != null && a != null) return (f + a) / 2;
+    return f ?? a ?? null;
+}
+
+export interface DraftBlend {
+    /** the table actually used */
+    table: SpeedRow[];
+    /** how far from the first table's draft to the second's, 0–1 (null = the first table as typed) */
+    f: number | null;
+    /** plain words for the screen */
+    note: string;
+}
+
+const okRows = (t: SpeedRow[] | undefined) => (t ?? []).filter(r => r.rpm != null && r.sicw != null && isFinite(r.rpm) && isFinite(r.sicw));
+const blendMemo = new WeakMap<Vessel, DraftBlend>();
+
+/**
+ * The RPM / speed / fuel table for the ship's present mean draft (owner, 2026-12-10: "lighter drafts and more speed on same
+ * rpm"). With a second table at another draft, each RPM's speed, fuel and power are interpolated between the two tables by
+ * the mean draft in Ship particulars (kept between the two drafts, never extrapolated). Without it, the first table as typed.
+ */
+export function draftBlend(v: Vessel): DraftBlend {
+    const hit = blendMemo.get(v);
+    if (hit) return hit;
+    const t1 = v.speedTable ?? [];
+    const t2 = v.speedTable2 ?? [];
+    const d1 = v.speedTableDraft ?? null;
+    const d2 = v.speedTable2Draft ?? null;
+    const d = meanDraft(v);
+    const one = (note: string): DraftBlend => ({ table: t1, f: null, note });
+    let out: DraftBlend;
+    if (okRows(t2).length < 2) out = one(d1 != null ? `Table for ${d1.toFixed(1)} m used at every draft (no second table).` : 'One table, used at every draft.');
+    else if (okRows(t1).length < 2) out = one('Second table not used: the first table needs at least 2 rows with RPM and speed.');
+    else if (d1 == null || d2 == null || Math.abs(d1 - d2) < 0.1) out = one('Second table not used: type the mean draft of each table (and they must differ).');
+    else if (d == null) out = one('Second table not used: type the drafts in Ship particulars.');
+    else {
+        const f = Math.min(1, Math.max(0, (d - d1) / (d2 - d1)));
+        const r1 = okRows(t1).map(r => r.rpm as number);
+        const r2 = okRows(t2).map(r => r.rpm as number);
+        const lo = Math.max(Math.min(...r1), Math.min(...r2));
+        const hi = Math.min(Math.max(...r1), Math.max(...r2));
+        const where = d < Math.min(d1, d2) - 0.05 || d > Math.max(d1, d2) + 0.05 ? ` (outside ${Math.min(d1, d2).toFixed(1)}–${Math.max(d1, d2).toFixed(1)} m: the nearer table is used, not stretched)` : '';
+        if (f === 0 || f === 1 || lo > hi) {
+            out = { table: f < 0.5 ? t1 : t2, f: f < 0.5 ? 0 : 1, note: `Mean draft ${d.toFixed(2)} m: the ${(f < 0.5 ? d1 : d2).toFixed(1)} m table is used${where || (lo > hi ? ' (the two tables share no RPM range)' : '')}.` };
+        } else {
+            const rpms = [...new Set([...r1, ...r2])].filter(r => r >= lo - 1e-9 && r <= hi + 1e-9).sort((a, b) => a - b);
+            const mix = (a: number | null, b: number | null) => (a != null && b != null ? a + (b - a) * f : null);
+            const table = rpms.map(rpm => ({
+                rpm,
+                sicw: mix(valueForRpm(t1, rpm, 'sicw'), valueForRpm(t2, rpm, 'sicw')),
+                fuel: mix(valueForRpm(t1, rpm, 'fuel'), valueForRpm(t2, rpm, 'fuel')),
+                powerKw: mix(valueForRpm(t1, rpm, 'powerKw'), valueForRpm(t2, rpm, 'powerKw')),
+            }));
+            out = { table, f, note: `Mean draft ${d.toFixed(2)} m: speeds and fuel blended ${Math.round((1 - f) * 100)} % from the ${d1.toFixed(1)} m table and ${Math.round(f * 100)} % from the ${d2.toFixed(1)} m table (RPM ${lo}–${hi}).` };
+        }
+    }
+    blendMemo.set(v, out);
+    return out;
+}
+
+/** The speed table to use now (see draftBlend). */
+export const speedTableFor = (v: Vessel): SpeedRow[] => draftBlend(v).table;
 
 // ---------- Weather speed loss ----------
 
@@ -372,7 +451,7 @@ export function simulate(route: Route, base: PlanCalc, vessel: Vessel, env: Env,
                 track.push({ t: tt, lat: p.lat, lon: p.lon, course: p.course, legIdx: i, stopped: false, sicw: rate, stw: rate, sog: rate, lossKn: 0, curAlong: 0 });
             }
             if (i < fx.legIdx) {
-                const tv = fromTable(vessel.speedTable, rate);
+                const tv = fromTable(speedTableFor(vessel), rate);
                 out.push({ legIdx: i, sicw: rate, rpm: tv?.rpm ?? null, fuelPerDay: tv?.fuel ?? null, outsideTable: !!tv?.outside, avgLossKn: 0, avgCurAlong: 0, avgSog: rate, hours: leg.hours, fuelT: tv?.fuel != null ? (tv.fuel * leg.hours) / 24 : null, sicwToHold: rate, rpmToHold: tv?.rpm ?? null, holdOutsideTable: !!tv?.outside });
             }
         }
@@ -493,11 +572,11 @@ export function simulate(route: Route, base: PlanCalc, vessel: Vessel, env: Env,
         const avgCur = sumH ? sumCur / sumH : 0;
         const sicwUsed = sumH ? sumSicw / sumH : planned;
         leg.stw = sicwUsed - avgLoss;
-        const tv = fromTable(vessel.speedTable, sicwUsed);
+        const tv = fromTable(speedTableFor(vessel), sicwUsed);
         const holdSicw = target != null ? sicwUsed : planned + avgLoss - avgCur;
-        const hv = fromTable(vessel.speedTable, holdSicw);
+        const hv = fromTable(speedTableFor(vessel), holdSicw);
         const allH = sumH + sailedH;
-        const sv = sailedH > 0 ? fromTable(vessel.speedTable, sailedRate) : null;
+        const sv = sailedH > 0 ? fromTable(speedTableFor(vessel), sailedRate) : null;
         const fuelAhead = tv?.fuel != null ? (tv.fuel * sumH) / 24 : null;
         const fuelSailed = sailedH > 0 ? (sv?.fuel != null ? (sv.fuel * sailedH) / 24 : null) : 0;
         out.push({

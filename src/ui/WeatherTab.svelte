@@ -69,6 +69,7 @@
     {#if !canFetch}
         <div class="g-status g-status--warn"><Icon name="warn" size={14} /> {$route.waypoints.length < 2 ? 'Needs a route with at least 2 waypoints (Route → Waypoints).' : 'Set the ETD above first.'}</div>
     {/if}
+    {#if $work?.inline && !$work.title.includes('map')}<InlineWork job={$work} />{/if}
     {#if $weatherStatus}<div class="g-status status" class:g-status--ok={/^Done|^Updated/.test($weatherStatus)}>{$weatherStatus}</div>{/if}
     {#if stale && $wxSeries.length}
         {#if $wxAuto.followRoute}
@@ -133,6 +134,12 @@
             <button class="pp-btn pp-btn--ghost small" disabled={$weatherBusy} on:click={() => readLayer('visibility')} title="Experimental: same with the visibility layer">Read visibility (exp.)</button>
             <button class="pp-btn pp-btn--ghost small" disabled={$weatherBusy} on:click={() => readLayer('wind100')} title="Experimental: same with the 100 m wind layer">Read 100 m wind (exp.)</button>
         </div>
+        {#if $work?.inline && $work.title.includes('map')}<InlineWork job={$work} />{/if}
+        {#if Object.keys($layerReadAt).length}
+            <p class="wx-readat" data-g="layer-read-at">
+                {#each Object.entries($layerReadAt) as [k, r], n}{n ? ' · ' : ''}{kindLabel(k)} read {fmtTime(r.at)} UTC (<b>{ago(r.at, nowTick)}</b>, {r.n} of {r.of} times){/each}
+            </p>
+        {/if}
         {#if climFrom != null}<div class="g-status" data-g="clim-note">Forecast ends about {fmtTime(climFrom)} UTC: after that the rows marked <b>C</b> (grey) and the ETA use the <b>usual weather of the month</b> (climate averages from ERA5, 2006–2025), <b>not a forecast</b>. Check again as the forecast grows. <span class="pp-note">Contains modified Copernicus Climate Change Service information 2026 (ERA5, © ECMWF, CC BY 4.0).</span></div>{/if}
         <WeatherTable {rows} {isNow} onRowClick={goTo} />
         <div class="pp-note wx-key">
@@ -162,7 +169,18 @@
     import { beaufort, buildRows, encounterOf, forecastInfo, rollPeriodFor, seaDirOf, type WxRow } from '../lib/weather';
     import { writeXlsx } from '../lib/formats/xlsx';
     import { writeCsv } from '../lib/formats/table';
-    import { autoLayers, readLayer, refreshWeather, stopWeather, weatherBusy, weatherStatus, WX_BY, wxAuto } from '../windy/weatherJobs';
+    import { autoLayers, KIND_LABEL, layerReadAt, readLayer, refreshWeather, stopWeather, weatherBusy, weatherStatus, WX_BY, wxAuto } from '../windy/weatherJobs';
+    import InlineWork from './InlineWork.svelte';
+    import { work } from '../state';
+    // "read … ago" (owner, 2026-12-10), moved on once a minute
+    let nowTick = Date.now();
+    const agoTimer = setInterval(() => (nowTick = Date.now()), 60_000);
+    onDestroy(() => clearInterval(agoTimer));
+    const ago = (t: number, now: number) => {
+        const m = Math.max(0, Math.round((now - t) / 60_000));
+        return m < 1 ? 'just now' : m < 60 ? `${m} min ago` : `${Math.floor(m / 60)} h ${m % 60} min ago`;
+    };
+    const kindLabel = (k: string) => (KIND_LABEL as Record<string, string>)[k] ?? k;
     import AreaWeather from './AreaWeather.svelte';
     let moreSrc = false;
     import { climateTick, mapProduct, plan, planKey, route, tableStepH, thresholds, timelineTs, updateRoute, vessel, wxPlanKey, wxSeries, wxSweepValid } from '../state';
@@ -293,6 +311,7 @@
     .wx-go {
         margin: 8px 0 2px;
     }
+    .wx-readat { font-size: 12px; color: var(--g-text-2); margin: 4px 0 6px; line-height: 1.45; }
     .wx-lbl {
         font-size: 12px;
         color: var(--g-text-3);

@@ -75,6 +75,12 @@ export interface Vessel {
     pitch: number | null;
     /** Owner's table: RPM, speed in calm water (kn), fuel (t/day) */
     speedTable?: SpeedRow[];
+    /** Mean draft the table above is for, m (owner, 2026-12-10). Empty = the table is used at every draft */
+    speedTableDraft?: number | null;
+    /** Second RPM / speed / fuel table at another mean draft (e.g. ballast). With both drafts set, the plugin
+     *  blends the two tables by the present mean draft (Ship particulars) (owner, 2026-12-10) */
+    speedTable2?: SpeedRow[];
+    speedTable2Draft?: number | null;
     /** Block coefficient (for the weather speed-loss estimate) */
     cb?: number | null;
     condition?: 'laden' | 'ballast';

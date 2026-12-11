@@ -268,12 +268,15 @@ export interface Work {
     signal: { cancelled: boolean };
     /** Why the job is waiting (e.g. the Windy tab is hidden), or null */
     paused?: string | null;
+    /** Shown in the panel (under the buttons that started it, and as a slim bar elsewhere), not as a window over the
+     *  whole screen, so the panel can still be used (owner, 2026-12-10: "instead of a pop up that prevents me working") */
+    inline?: boolean;
 }
 /** The job running now (shown as a progress window over the map), or null */
 export const work = writable<Work | null>(null);
 
-export function workStart(title: string, labels: string[], signal: { cancelled: boolean }): void {
-    work.set({ title, signal, steps: labels.map(label => ({ label, done: 0, total: 0 })) });
+export function workStart(title: string, labels: string[], signal: { cancelled: boolean }, inline = false): void {
+    work.set({ title, signal, inline, steps: labels.map(label => ({ label, done: 0, total: 0 })) });
 }
 export function workProgress(label: string, done: number, total: number): void {
     work.update(w => (w ? { ...w, steps: w.steps.map(s => (s.label === label ? { ...s, done, total } : s)) } : w));

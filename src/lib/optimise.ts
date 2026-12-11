@@ -14,7 +14,7 @@
 
 import { legGeometry, norm180, norm360, rhumbDirect, wrapLon, type LatLon, type LegType } from './geo';
 import type { SpeedRow, Vessel } from './model';
-import { fromTable, lossInputs, rpmAllowed, sogWithCurrent, weatherLossKn, type Current, type LossInputs } from './speed';
+import { fromTable, lossInputs, speedTableFor, rpmAllowed, sogWithCurrent, weatherLossKn, type Current, type LossInputs } from './speed';
 import { checkLimits, type Level, type Thresholds, type WxPoint } from './weather';
 
 const HOUR = 3600_000;
@@ -255,7 +255,7 @@ function evalLeg(m: Model, a: LatLon, b: LatLon, departMs: number, sicw: number)
     const geom = legGeometry(a, b, 'GC');
     const n = Math.max(1, m.samples);
     const seg = geom.distNm / n;
-    const fpd = fuelPerDay(m.vessel.speedTable, sicw);
+    const fpd = fuelPerDay(speedTableFor(m.vessel), sicw);
     let t = departMs;
     let s = 0;
     const out: LegEval = { distNm: geom.distNm, hours: 0, fuel: 0, cost: 0, breachH: 0, noWxH: 0, forbidden: false, land: false, avgLossKn: 0, avgCurAlong: 0, level: 0, extra: {}, course: geom.course, arriveMs: departMs };
@@ -406,15 +406,15 @@ export function optimise(start: LatLon, end: LatLon, etd: number, vessel: Vessel
     const t0 = Date.now();
     const notes: string[] = [];
     const grid = buildGrid(start, end, opts, env.isWater);
-    const speeds0 = (opts.speeds && opts.speeds.length ? [...opts.speeds] : defaultSpeeds(vessel.speedTable, opts.plannedSpeed)).filter(v => v > 0).sort((a, b) => a - b);
+    const speeds0 = (opts.speeds && opts.speeds.length ? [...opts.speeds] : defaultSpeeds(speedTableFor(vessel), opts.plannedSpeed)).filter(v => v > 0).sort((a, b) => a - b);
     // never a speed whose RPM is barred or outside the min / max RPM (owner, 2026-11-23)
     const allowedSpeeds = speeds0.filter(v => {
-        const r = fromTable(vessel.speedTable, v)?.rpm;
+        const r = fromTable(speedTableFor(vessel), v)?.rpm;
         return r == null || rpmAllowed(vessel, Math.round(r));
     });
     const speeds = allowedSpeeds.length ? allowedSpeeds : speeds0;
     if (allowedSpeeds.length < speeds0.length) notes.push(allowedSpeeds.length ? `${speeds0.length - allowedSpeeds.length} speed(s) left out: their RPM is barred or outside your min / max RPM.` : 'Every speed tried needs a barred RPM or one outside your min / max RPM: check Settings → Speed, RPM and fuel.');
-    const unit = fuelPerDay(vessel.speedTable, speeds[0]).unit;
+    const unit = fuelPerDay(speedTableFor(vessel), speeds[0]).unit;
     if (unit === 'relative') notes.push('No RPM/speed/fuel table (⚙ Settings): fuel is in relative units (speed³), only good for comparing routes.');
     if (!lossInputs(vessel)) notes.push('Weather speed loss needs LBP, breadth and drafts (⚙ Settings → Ship particulars): the weather here only affects the limits, not the speed.');
     if (opts.eta == null && (opts.timeValueTPerH ?? 0) === 0 && speeds.length > 1) notes.push('No ETA and no value of time given: the slowest speed is always cheapest, so only the path is really optimised.');
@@ -505,7 +505,7 @@ function labelToTrack(best: Label, vessel: Vessel): TrackEval {
             distNm: le.distNm,
             course: le.course,
             sicw: l.sicw,
-            rpm: fromTable(vessel.speedTable, l.sicw)?.rpm ?? null,
+            rpm: fromTable(speedTableFor(vessel), l.sicw)?.rpm ?? null,
             sog: le.hours > 0 ? le.distNm / le.hours : 0,
             hours: le.hours,
             fuel: le.fuel,
@@ -557,7 +557,7 @@ export function evaluateTrack(points: LatLon[], sicwPerLeg: number[], etd: numbe
             distNm: le.distNm,
             course: le.course,
             sicw: v,
-            rpm: fromTable(vessel.speedTable, v)?.rpm ?? null,
+            rpm: fromTable(speedTableFor(vessel), v)?.rpm ?? null,
             sog: le.hours > 0 ? le.distNm / le.hours : 0,
             hours: le.hours,
             fuel: le.fuel,

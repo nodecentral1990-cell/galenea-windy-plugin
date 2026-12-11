@@ -2,18 +2,12 @@
 // An .xlsx file is a ZIP of XML files; fflate (MIT) handles the ZIP part.
 
 import { unzipSync, zipSync, strFromU8, strToU8 } from 'fflate';
-import { XMLParser } from 'fast-xml-parser';
+import { parseXml } from './xml';
 
 import type { Rows } from './table';
 
-const parser = new XMLParser({
-    ignoreAttributes: false,
-    attributeNamePrefix: '@_',
-    removeNSPrefix: true,
-    parseTagValue: false,
-    parseAttributeValue: false,
-    isArray: name => ['row', 'c', 'si', 'r', 'sheet', 'Relationship'].includes(name),
-});
+const ARR = ['row', 'c', 'si', 'r', 'sheet', 'Relationship'];
+const parser = { parse: (t: string) => parseXml(t, name => ARR.includes(name)) };
 
 type X = Record<string, unknown>;
 

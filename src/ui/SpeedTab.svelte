@@ -11,7 +11,7 @@
 <SettingsFold host="speed" />
 <div class="pp-note set">
     Weather loss: <b>{lossMethodOf($route) === 'kwon' ? 'estimate from the forecast (Kwon, rough)' : 'your allowance per leg'}</b> ·
-    currents <b>{currentsOn($route) ? 'included' : 'not included'}</b> · table: <b>{rows.length} rows</b>
+    currents <b>{currentsOn($route) ? 'included' : 'not included'}</b> · table: <b>{rows.length} rows</b>{#if blend.f != null} · <span data-g="draft-blend">{blend.note}</span>{/if}
     <Gear host="speed-line" line chips={[{ id: 'speed', part: 'loss', label: 'Weather loss and currents' }, { id: 'speed', part: 'table', label: 'RPM / speed / fuel table' }]} />
 </div>
 <SettingsFold host="speed-line" />
@@ -76,7 +76,8 @@
     import Hint from './base/Hint.svelte';
     import { fmtTime } from '../lib/format';
     import { plan, route, sim, vessel } from '../state';
-    import { adviseRpm, rpmAdviceText, type RpmIssue } from '../lib/speed';
+    import { adviseRpm, draftBlend, rpmAdviceText, type RpmIssue } from '../lib/speed';
+    $: blend = draftBlend($vessel);
     const MARK: Record<RpmIssue, string> = { barred: '⛔', aboveMax: '▲', belowMin: '▼' };
 
     $: rows = $vessel.speedTable ?? [];

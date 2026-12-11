@@ -16,7 +16,7 @@
         <button class="sb__btn" on:click|stopPropagation={onClose} title="Hide (switch back on in Settings → Map display)"><Icon name="x" size={13} /></button>
     </div>
     <div class="sb__times">
-        <div>Map time <b>{fmtFull(mapTs)} UTC</b></div>
+        <div>Map time <b>{fmtFull(mapTs)} UTC</b> <b class="sb__tp" data-g="tplus" title="Hours from now to the map time">{tPlus(mapTs, clock)}</b></div>
         <div class="sb__now">Now {fmtFull(clock)} UTC</div>
     </div>
     {#if !small}
@@ -74,7 +74,7 @@
     import Icon from './base/Icon.svelte';
     import { onDestroy } from 'svelte';
 
-    import { fmtLat, fmtLon } from '../lib/format';
+    import { fmtLat, fmtLon, tPlus } from '../lib/format';
     import type { ShipPosition } from '../lib/model';
     import type { ShipStyle } from '../lib/shipSymbols';
     import { fullFlagColors, type FlagColors } from '../lib/shipGlyph';
@@ -215,6 +215,10 @@
 </script>
 
 <style lang="less">
+    .sb__tp {
+        color: #ffd400;
+        margin-left: 4px;
+    }
     .sb {
         position: fixed;
         z-index: 1200;

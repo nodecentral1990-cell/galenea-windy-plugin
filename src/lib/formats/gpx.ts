@@ -1,20 +1,14 @@
 // GPX 1.1 import (route, track or waypoints) and export (as a route).
 
-import { XMLParser } from 'fast-xml-parser';
+import { parseXml } from './xml';
 
 import { wrapLon } from '../geo';
 import { newRoute, newWaypoint, type Route } from '../model';
 
 type X = Record<string, unknown>;
 
-const parser = new XMLParser({
-    ignoreAttributes: false,
-    attributeNamePrefix: '@_',
-    removeNSPrefix: true,
-    parseTagValue: false,
-    parseAttributeValue: false,
-    isArray: name => ['rte', 'rtept', 'trk', 'trkseg', 'trkpt', 'wpt'].includes(name),
-});
+const ARR = ['rte', 'rtept', 'trk', 'trkseg', 'trkpt', 'wpt'];
+const parser = { parse: (t: string) => parseXml(t, name => ARR.includes(name)) };
 
 export function parseGpx(text: string, fileName = 'route.gpx'): Route {
     const doc = parser.parse(text) as X;

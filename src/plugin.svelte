@@ -37,6 +37,7 @@
     {#if dragDepth > 0}
         <div class="g-drop" data-g="drop-banner"><Icon name="folder" size={16} /> Drop the route file here: one file opens as your route, several go into Optimise → Compare</div>
     {/if}
+    {#if $work?.inline && (tab !== 'weather' || help)}<InlineWork job={$work} />{/if}
     {#if $dropNote}
         <p class="g-status{$dropNote.warn ? ' g-status--warn' : ''}" data-g="drop-note">{$dropNote.text} <button class="g-btn g-btn--s g-btn--ghost" on:click={() => dropNote.set(null)} aria-label="Close">✕</button></p>
     {/if}
@@ -135,7 +136,7 @@
         <div class="g-totop"><button type="button" class="g-btn g-btn--ghost g-btn--s" on:click={toTop}><Icon name="arrowUp" size={14} /> Top</button></div>
     {/if}
 </section>
-{#if $work}
+{#if $work && !$work.inline}
     <WorkOverlay job={$work} />
 {/if}
 <!-- the graph window, ship window, weather bar and the floating settings window live in the map part (MapWindows.svelte, started
@@ -158,6 +159,7 @@
     import { mapLayer } from './windy/mapKeeperState';
     import { route, showIsobars, work, reopenTab } from './state';
     import WorkOverlay from './ui/WorkOverlay.svelte';
+    import InlineWork from './ui/InlineWork.svelte';
     import { fmtTime } from './lib/format';
     import RouteTab from './ui/RouteTab.svelte';
     import SettingsTab, { openSettingsSection } from './ui/SettingsTab.svelte';

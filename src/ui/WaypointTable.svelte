@@ -22,7 +22,9 @@
                 <th title="Speed in calm water (kn) for the leg arriving here. Empty = default">SiCW</th>
                 <th title="Your allowance for weather/current (kn slower)">Allow.</th>
                 <th title="Grey = suggested from your RPM/speed table (⚙ Settings → Speed, RPM and fuel)">RPM</th><th title="Speed at 0 slip (kn). Empty = from RPM × pitch (⚙ Settings → Ship particulars)">0-slip</th>
-                <th title="(speed at 0 slip − expected speed) ÷ speed at 0 slip">Slip</th>
+                <th title="(speed at 0 slip − speed through the water) ÷ speed at 0 slip, with the RPM you typed or the one from your table (grey)">Slip</th>
+                <th title="Speed over ground expected on this leg: speed in calm water − weather loss + current (average of the leg; from the forecast once fetched)">SOG exp.</th>
+                <th title="Speed over ground needed on this leg to keep the fixed time (ETA or 📌); empty = no fixed time ahead">SOG req.</th>
                 <th title="Planned ETA (with weather and current once the forecast is fetched). Click to fix a time; 📌 = fixed">ETA UTC</th><th title="Planned stop (drifting) at this waypoint">Delay h</th><th />
             </tr>
         </thead>
@@ -48,7 +50,9 @@
                     <td>{#if i > 0}<input class="num" type="number" step="0.1" value={w.allowance || ''} placeholder="0" on:change={e => setNum(i, 'allowance', e, 0)} />{/if}</td>
                     <td>{#if i > 0}<input class="num" type="number" step="1" value={w.rpm ?? ''} placeholder={suggestRpm(leg?.calmSpeed)} on:change={e => setNum(i, 'rpm', e)} />{/if}</td>
                     <td>{#if i > 0}<input class="num" type="number" step="0.1" value={w.engineSpeed ?? ''} placeholder={leg?.engineSpeed && w.engineSpeed == null ? leg.engineSpeed.toFixed(1) : ''} on:change={e => setNum(i, 'engineSpeed', e)} />{/if}</td>
-                    <td>{leg?.slipPct != null ? leg.slipPct.toFixed(1) + '%' : ''}</td>
+                    <td class="nowrap">{#if i > 0}{@const sl = slipOf(w, i)}{#if sl.pct != null}<span data-g="wp-slip">{sl.pct.toFixed(1)}%</span>{:else}<span class="why" title={sl.why}>{sl.short}</span>{/if}{/if}</td>
+                    <td class="nowrap" data-g="wp-sog">{#if i > 0 && $sim.legs[i - 1]}<b>{$sim.legs[i - 1].avgSog.toFixed(1)}</b>{/if}</td>
+                    <td class="nowrap" data-g="wp-sog-req">{#if i > 0 && leg?.targetSog != null}{leg.targetSog.toFixed(1)}{/if}</td>
                     <td class="nowrap">
                         {#if i === 0}
                             <DateTimeField inline fixed={$route.etd != null} value={$route.etd} clearable={false} title="ETD (UTC, 24-hour): click to change" on:change={e => updateRoute(r => (r.etd = e.detail))} />
@@ -90,7 +94,8 @@
     import { logEvent } from '../lib/activityLog';
     import type { Waypoint } from '../lib/model';
     import { deleteWaypoints, insertWaypoint, landUids, plan, route, selectWp, selectedUids, sim, updateRoute, vessel } from '../state';
-    import { fromTable } from '../lib/speed';
+    import { fromTable, speedTableFor } from '../lib/speed';
+    import { engineSpeedFromRpm } from '../lib/model';
     import DateTimeField from './DateTimeField.svelte';
 
     /** Full-size view: no height limit */
@@ -151,9 +156,28 @@
         });
     }
 
+    /**
+     * Slip of a leg (owner, 2026-12-10: "why is the slip zero here"): before, only with an RPM typed by hand, and blank
+     * otherwise. Now with the RPM typed or the one from the speed table (grey), against the speed through the water
+     * (speed in calm water − weather loss); when it cannot be worked out, the reason in words.
+     */
+    function slipOf(w: Waypoint, i: number): { pct: number | null; short: string; why: string } {
+        const sl = $sim.legs[i - 1];
+        const leg = $plan.legs[i - 1];
+        const sicw = sl?.sicw ?? leg?.calmSpeed;
+        const rpm = w.rpm ?? sl?.rpm ?? (sicw != null ? fromTable(speedTableFor($vessel), sicw)?.rpm ?? null : null);
+        const eng = w.engineSpeed ?? engineSpeedFromRpm(rpm, $vessel.pitch ?? null);
+        if (eng == null || !(eng > 0)) {
+            if (w.engineSpeed == null && !$vessel.pitch) return { pct: null, short: 'needs pitch', why: 'Type the propeller pitch (⚙ Settings → Ship particulars), or the speed at 0 slip in this row' };
+            return { pct: null, short: 'needs RPM', why: 'Type the RPM, or fill the RPM / speed table (⚙ Settings → Speed, RPM and fuel)' };
+        }
+        const stw = (sicw ?? 0) - (sl?.avgLossKn ?? 0);
+        return { pct: ((eng - stw) / eng) * 100, short: '', why: '' };
+    }
+
     function suggestRpm(sicw: number | undefined): string {
         if (sicw == null) return '';
-        const v = fromTable($vessel.speedTable, sicw);
+        const v = fromTable(speedTableFor($vessel), sicw);
         return v?.rpm != null ? v.rpm.toFixed(0) : '';
     }
 
@@ -228,6 +252,10 @@
 </script>
 
 <style lang="less">
+    .why {
+        font-size: 11px;
+        color: var(--g-text-3, #8d97a3);
+    }
     .wp-bulk {
         display: inline-flex;
         align-items: center;

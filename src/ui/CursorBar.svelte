@@ -3,6 +3,7 @@
      and Windy hides the map while the plugin is open there). -->
 <div class="cb pp" class:cb--min={$cursorBar.min} data-g-dim={$panelDim ? '' : null} use:toBody use:fw role="status" aria-live="polite" style={place}>
     <div class="cb__row">
+        <span class="cb__tp" data-g="cursor-tplus" title="Map time and hours from now (move Windy's time slider to see the weather ahead)">{fmtTime($timelineTs).slice(0, 13)} UTC · <b>{tPlus($timelineTs, cbClock)}</b></span>
         <span class="cb__pos mono" title="Cursor position">
             {#if $cursorPos}{fmtLat($cursorPos.lat, 1)} {fmtLon($cursorPos.lon, 1)}{:else}Move the mouse over the map{/if}
         </span>
@@ -47,11 +48,15 @@
     import { onDestroy, onMount, tick } from 'svelte';
     import { floatWin, type FloatWin } from './floatWin';
     import Hint from './base/Hint.svelte';
-    import { fmtLat, fmtLon, fmtTime } from '../lib/format';
+    import { fmtLat, fmtLon, fmtTime, tPlus } from '../lib/format';
+    // T+ hours (owner, 2026-12-10): the clock moves on once a minute
+    let cbClock = Date.now();
+    const cbTick = setInterval(() => (cbClock = Date.now()), 60_000);
+    onDestroy(() => clearInterval(cbTick));
     import { sprayIcing } from '../lib/icing';
     import { beaufort, fmtRun, wavesOf } from '../lib/weather';
     import { logEvent } from '../lib/activityLog';
-    import { cursorBar, flagColors, panelDim } from '../state';
+    import { cursorBar, flagColors, panelDim, timelineTs } from '../state';
     import { cursorPos, cursorWx, startCursorWx, stopCursorWx } from '../windy/cursorWx';
 
     $: c = $cursorWx;
@@ -124,6 +129,13 @@
 </script>
 
 <style lang="less">
+    .cb__tp {
+        white-space: nowrap;
+        margin-right: 8px;
+        b {
+            color: #ffd400;
+        }
+    }
     .cb {
         position: fixed;
         top: 62px;

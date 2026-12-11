@@ -5,7 +5,7 @@
 // back unchanged, as the RTZ specification requires.
 // Furuno writes the schedule tag as "sheduleElement" (sic); both spellings are read.
 
-import { XMLBuilder, XMLParser } from 'fast-xml-parser';
+import { buildXml, parseXml } from './xml';
 
 import { wrapLon } from '../geo';
 import { newRoute, newUid, type Route, type Waypoint } from '../model';
@@ -14,14 +14,7 @@ type XmlObj = Record<string, unknown>;
 
 const ARRAYS = ['waypoint', 'scheduleElement', 'sheduleElement', 'schedule', 'extension'];
 
-const parser = new XMLParser({
-    ignoreAttributes: false,
-    attributeNamePrefix: '@_',
-    removeNSPrefix: true,
-    parseAttributeValue: false,
-    parseTagValue: false,
-    isArray: name => ARRAYS.includes(name),
-});
+const parser = { parse: (t: string) => parseXml(t, name => ARRAYS.includes(name)) };
 
 const num = (v: unknown): number | undefined => {
     if (v == null || v === '') {
@@ -221,12 +214,5 @@ export function writeRtz(route: Route, opts: RtzWriteOptions = {}): string {
             schedules: { schedule: [{ '@_id': '1', manual: { [scheduleTag]: elements } }] },
         },
     };
-    const builder = new XMLBuilder({
-        ignoreAttributes: false,
-        attributeNamePrefix: '@_',
-        format: true,
-        indentBy: '  ',
-        suppressEmptyNode: true,
-    });
-    return builder.build(doc) as string;
+    return buildXml(doc);
 }

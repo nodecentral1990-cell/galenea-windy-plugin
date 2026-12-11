@@ -332,7 +332,7 @@ async function go(page, name) {
     await page.mouse.click(wp3.x + wp3.width / 2, wp3.y + wp3.height / 2);
     await page.waitForTimeout(200);
     const tsWp = await page.evaluate(() => window.__store.get('timestamp'));
-    const etaWp3 = await page.locator('.tablewrap tbody tr').nth(2).locator('td').nth(13).innerText();
+    const etaWp3 = await page.locator('.tablewrap tbody tr').nth(2).locator('td').nth(15).innerText();
     ok(new Date(tsWp).toISOString().slice(11, 16) === etaWp3.slice(-5), `waypoint click sets the time to its ETA (${etaWp3})`);
 
     // Click a ship symbol: Windy time goes to that ship's time
@@ -383,13 +383,32 @@ async function go(page, name) {
     // Settings: owner's table; Speed tab: per-leg advice
     const spSec = await settings('Speed, RPM and fuel');
     for (const r of [[60, 12, 40], [70, 14, 55], [80, 16, 75]]) {
-        await spSec.locator('button', { hasText: 'Add a row' }).click();
-        const row = spSec.locator('.speedtable tbody tr').last();
+        await spSec.locator('button', { hasText: 'Add a row' }).first().click();
+        const row = spSec.locator('.speedtable:not(.speedtable2) tbody tr').last();
         for (let k = 0; k < 3; k++) {
             const inp = row.locator('input').nth(k);
             await inp.fill(String(r[k]));
             await inp.dispatchEvent('change');
         }
+    }
+    // owner, 2026-12-10: second table at another draft, blended by the present mean draft (12.8 m here)
+    {
+        const setD = async (g, v) => { const i = spSec.locator(`[data-g=${g}] input`); await i.fill(v); await i.dispatchEvent('change'); };
+        await setD('table-draft', '14');
+        await setD('table2-draft', '8');
+        for (const r of [[60, 13, 36], [80, 17.2, 68]]) {
+            await spSec.locator('button', { hasText: 'Add a row to the second table' }).click();
+            const row = spSec.locator('.speedtable2 tbody tr').last();
+            for (let k = 0; k < 3; k++) { const inp = row.locator('input').nth(k); await inp.fill(String(r[k])); await inp.dispatchEvent('change'); }
+        }
+        await page.waitForTimeout(200);
+        const note = await spSec.locator('[data-g=draft-blend-note]').innerText().catch(() => '');
+        ok(/Mean draft 12\.80 m: speeds and fuel blended 80 % from the 14\.0 m table and 20 % from the 8\.0 m table/.test(note), 'second table at another draft blended by the mean draft: ' + note);
+        await spSec.locator('[data-g=table2-draft]').scrollIntoViewIfNeeded().catch(() => {});
+        await page.screenshot({ path: `${out}/06a-speed-by-draft.png` }).catch(() => {});
+        await setD('table2-draft', ''); // the rest of the walk uses the first table only
+        await page.waitForTimeout(150);
+        ok(/type the mean draft/.test(await spSec.locator('[data-g=draft-blend-note]').innerText().catch(() => '')), 'second table not used without its draft, and says why');
     }
     await page.waitForTimeout(200);
     await go(page, 'Speed');
@@ -408,13 +427,19 @@ async function go(page, name) {
     await go(page, 'Weather');
     await page.locator('select').first().selectOption('6');
     await page.locator('button', { hasText: 'Get forecast along route' }).click();
-    await page.waitForSelector('.wo', { timeout: 5000 });
+    await page.waitForSelector('.wo, .iw', { timeout: 5000 });
     await page.waitForTimeout(200);
-    const woTxt = await page.locator('.wo').innerText();
-    ok(/\d+ %/.test(woTxt) && /Ocean currents/.test(woTxt) && /Visibility/.test(woTxt) && /don't click on the map/.test(woTxt), 'progress window with percentages while reading: ' + woTxt.split('\n').slice(0, 4).join(' | '));
+    const woTxt = await page.locator('.wo, .iw').first().innerText();
+    ok(/\d+ %/.test(woTxt) && /Ocean currents/.test(woTxt) && /Visibility/.test(woTxt) && /don't click on the map|leave Windy's map/.test(woTxt), 'progress window with percentages while reading: ' + woTxt.split('\n').slice(0, 4).join(' | '));
     await page.screenshot({ path: `${out}/07b-progress.png` }).catch(() => {});
     await page.waitForSelector('text=/Visibility: read at \\d+/', { timeout: 90000 });
-    await page.waitForSelector('.wo', { state: 'detached', timeout: 10000 }); // currents + visibility read automatically
+    await page.waitForSelector('.wo, .iw', { state: 'detached', timeout: 10000 }); // currents + visibility read automatically
+    // owner, 2026-12-10: progress shows inside the panel (no pop-up over the plugin) and says when each layer was read
+    ok(!(await page.locator('.wo').count()), 'weather progress shown in the panel, no pop-up over the plugin');
+    {
+        const lr = await page.locator('[data-g=layer-read-at]').innerText({ timeout: 3000 }).catch(() => '');
+        ok(/read \d{2}.*UTC \((just now|\d+ min ago|\d+ h \d+ min ago)/.test(lr), 'layers read: date, time and how long ago: ' + lr.slice(0, 160));
+    }
     await page.waitForTimeout(300);
     const curVals = await page.locator('.tablewrap tbody td', { hasText: /\d\.\d → \d{3}°/ }).count();
     ok(curVals > 5, `currents read automatically after the forecast: ${curVals} cells`);
@@ -429,6 +454,18 @@ async function go(page, name) {
     ok(/SWH/.test(heads) && /Wind sea/.test(heads) && /Swell/.test(heads) && /Date \/ time \(UTC\)/.test(heads), 'grouped columns: date/time, SWH, sea, swell');
     ok((await page.locator('#pane .tablewrap thead tr.groups th').count()) >= 10, 'column groups with dividers');
     ok(/SiCW/.test(heads) && /Wx loss/.test(heads) && /SOG/.test(heads) && /Temp °C/.test(heads) && /Air/.test(heads) && /Vis nm/.test(heads), 'SiCW, weather loss, current, SOG, air/sea temperature and visibility columns');
+    // owner, 2026-12-10: SOG expected / required per waypoint, slip worked out (or says why not)
+    {
+        await go(page, 'Route');
+        await page.waitForTimeout(300);
+        const wh = await page.locator('#pane table').first().locator('thead').innerText().catch(() => '');
+        const sogs = await page.locator('[data-g=wp-sog] b').allInnerTexts();
+        const slips = await page.locator('[data-g=wp-slip], #pane td .why').allInnerTexts();
+        ok(/SOG exp/.test(wh) && /SOG req/.test(wh) && sogs.length >= 2 && sogs.every(t => /^\d+\.\d$/.test(t)), `waypoint table: SOG expected for every leg (${sogs.join(', ')})`);
+        ok(slips.length >= 2 && slips.every(t => /^-?\d+\.\d%$|needs/.test(t)) && !slips.every(t => t === '0.0%'), `waypoint table: slip worked out, or says what it needs (${slips.slice(0, 4).join(', ')})`);
+        await go(page, 'Weather');
+        await page.waitForTimeout(300);
+    }
     const visTxt = await page.locator('.tablewrap tbody').innerText();
     ok(/>7/.test(visTxt), 'visibility over 7 nm shown as >7');
     ok(/Power kW\/m/.test(heads) && (await page.locator('#pane td.pw').count()) > 5, 'wave power column, coloured');
@@ -652,8 +689,8 @@ async function go(page, name) {
 
     // Currents sweep (stub)
     await page.locator('button', { hasText: 'Read currents' }).click();
-    await page.waitForSelector('.wo', { timeout: 5000 }).catch(() => {});
-    await page.waitForSelector('.wo', { state: 'detached', timeout: 60000 });
+    await page.waitForSelector('.wo, .iw', { timeout: 5000 }).catch(() => {});
+    await page.waitForSelector('.wo, .iw', { state: 'detached', timeout: 60000 });
     const curCells = await page.locator('th', { hasText: 'Current' }).count();
     ok(curCells === 1, 'currents column shown');
     const overlayBack = await page.evaluate(() => window.__store.get('overlay'));
@@ -682,7 +719,7 @@ async function go(page, name) {
     for (let k = 0; k < 6; k++) await pop3.locator('button', { hasText: /^\+1 h$/ }).click();
     await pop3.locator('button', { hasText: /^OK$/ }).click();
     await page.waitForTimeout(300);
-    const cell3 = await row3.locator('td').nth(13).innerText();
+    const cell3 = await row3.locator('td').nth(15).innerText();
     ok(cell3.includes('📌') && cell3.includes(t3s.slice(11, 16)), `ETA at WP3 fixed: ${cell3}`);
     const speed2 = await page.locator('.tablewrap tbody tr').nth(1).locator('td').nth(8).innerText();
     ok(/→\d/.test(speed2), 'speed before the fixed ETA is worked out: ' + speed2);
@@ -700,7 +737,7 @@ async function go(page, name) {
     await row3.locator('.dtf__value').click();
     await row3.locator('.dtf__pop button', { hasText: 'Unfix' }).click();
     await page.waitForTimeout(200);
-    ok(!(await row3.locator('td').nth(13).innerText()).includes('📌'), 'ETA at WP3 unfixed');
+    ok(!(await row3.locator('td').nth(15).innerText()).includes('📌'), 'ETA at WP3 unfixed');
 
     // Version, ship info window, arrow keys with "keep the ship centred"
     ok(/v\d+\.\d+\.\d+/.test(await page.locator('.g-head__ver').innerText()), 'plugin version shown: ' + (await page.locator('.g-head__ver').innerText()));
@@ -797,9 +834,9 @@ async function go(page, name) {
     await fixBox.locator('select.dtf-hour').selectOption(String(fixT.getUTCHours()));
     await fixBox.locator('.dtf__pop button', { hasText: /^OK$/ }).click();
     await page.locator('button', { hasText: 'Update position' }).click();
-    await page.waitForSelector('.wo', { timeout: 5000 });
-    ok(/re-checking the weather/.test(await page.locator('.wo').innerText({ timeout: 2000 }).catch(() => '')), 'weather re-checked after the position update');
-    await page.waitForSelector('.wo', { state: 'detached', timeout: 120000 });
+    await page.waitForSelector('.wo, .iw', { timeout: 5000 });
+    ok(/re-checking the weather/.test(await page.locator('.wo, .iw').first().innerText({ timeout: 2000 }).catch(() => '')), 'weather re-checked after the position update');
+    await page.waitForSelector('.wo, .iw', { state: 'detached', timeout: 120000 });
     const vTxt = await page.locator('#pane').innerText();
     ok(/Distance to go/.test(vTxt) && /off the track/.test(vTxt), 'present position placed on the track: ' + (vTxt.match(/Sailed[^.]+\./) || [''])[0]);
     ok((await page.locator('.pp-fix').count()) === 1, 'present position marked on the map');
@@ -1169,7 +1206,7 @@ async function go(page, name) {
     ok(grad2[2][1][2] > grad2[2][1][0], 'Blues palette chosen');
     await page.evaluate(() => window.__map.setView([22, -36], 5, { animate: false }));
     await wcSec.locator('button', { hasText: 'Load lines for this map view' }).click();
-    await page.waitForSelector('.wo', { state: 'detached', timeout: 120000 }).catch(() => {});
+    await page.waitForSelector('.wo, .iw', { state: 'detached', timeout: 120000 }).catch(() => {});
     await page.waitForTimeout(600);
     const isoN = await page.locator('.pp-iso-label').count();
     ok(isoN > 0, `lines of equal height drawn with labels (${isoN} labels)`);
@@ -1358,7 +1395,7 @@ async function go(page, name) {
     await page.waitForSelector('text=Opened');
     const bvsMsg = await page.locator('#pane').innerText();
     ok(/6 waypoints/.test(bvsMsg) && /particulars .*copied/.test(bvsMsg), 'BVS file opened, ship particulars copied');
-    const pinned = await page.locator('.tablewrap tbody tr').nth(3).locator('td').nth(13).innerText();
+    const pinned = await page.locator('.tablewrap tbody tr').nth(3).locator('td').nth(15).innerText();
     ok(pinned.includes('📌') && pinned.includes('03 Nov 00:00'), 'BVS fixed time shown as a fixed ETA: ' + pinned);
     const shipSec2 = await settings('Ship particulars');
     const gmVal = await shipSec2.locator('input').evaluateAll(els => els.map(e => e.value));
@@ -1418,22 +1455,22 @@ async function go(page, name) {
         await page.waitForTimeout(300);
         await go(page, 'Weather');
         await page.locator('button', { hasText: /Get (latest )?forecast along route/ }).click();
-        await page.waitForSelector('.wo', { timeout: 5000 }).catch(() => {});
-        await page.waitForSelector('.wo', { state: 'detached', timeout: 180000 });
+        await page.waitForSelector('.wo, .iw', { timeout: 5000 }).catch(() => {});
+        await page.waitForSelector('.wo, .iw', { state: 'detached', timeout: 180000 });
         await page.waitForTimeout(300);
     }
     await page.locator('button', { hasText: 'Read currents (exp.)' }).click();
-    await page.waitForSelector('.wo', { timeout: 5000 });
+    await page.waitForSelector('.wo, .iw', { timeout: 5000 });
     await page.evaluate(() => { window.__hidden = true; document.dispatchEvent(new Event('visibilitychange')); });
     // the step under way finishes first, then it pauses (wait for the message rather than a fixed time)
-    await page.waitForFunction(() => /Paused: this Windy tab is hidden/.test((document.querySelector('.wo') || {}).textContent || ''), null, { timeout: 10000 }).catch(() => {});
-    const pausedTxt = await page.locator('.wo').innerText().catch(() => '');
+    await page.waitForFunction(() => /Paused: this Windy tab is hidden/.test((document.querySelector('.wo, .iw') || {}).textContent || ''), null, { timeout: 10000 }).catch(() => {});
+    const pausedTxt = await page.locator('.wo, .iw').first().innerText().catch(() => '');
     ok(/Paused: this Windy tab is hidden/.test(pausedTxt), 'currents reading pauses while the tab is hidden (and says why)' + (/Paused/.test(pausedTxt) ? '' : ' [saw: ' + pausedTxt.replace(/\s+/g, ' ').slice(0, 160) + ']'));
-    const prog1 = await page.locator('.wo').innerText().catch(() => '');
+    const prog1 = await page.locator('.wo, .iw').first().innerText().catch(() => '');
     await page.waitForTimeout(1500);
-    ok(prog1 === (await page.locator('.wo').innerText().catch(() => '')), 'no progress while hidden (no readings from an undrawn map)');
+    ok(prog1 === (await page.locator('.wo, .iw').first().innerText().catch(() => '')), 'no progress while hidden (no readings from an undrawn map)');
     await page.evaluate(() => { window.__hidden = false; document.dispatchEvent(new Event('visibilitychange')); });
-    await page.waitForSelector('.wo', { state: 'detached', timeout: 180000 });
+    await page.waitForSelector('.wo, .iw', { state: 'detached', timeout: 180000 });
     ok(/Ocean currents: read at \d+ of \d+ times/.test(await page.locator('#pane').innerText()), 'reading carried on by itself and finished when visible again');
 
 
@@ -1614,7 +1651,7 @@ async function go(page, name) {
     await page.waitForTimeout(300);
     await go(page, 'Weather');
     await page.locator('button', { hasText: /Get (latest )?forecast along route/ }).click();
-    await page.waitForSelector('.wo', { state: 'detached', timeout: 180000 });
+    await page.waitForSelector('.wo, .iw', { state: 'detached', timeout: 180000 });
     await page.waitForTimeout(300);
     const wxPane = await page.locator('#pane').innerText();
     ok(omHits.length > 0, `Open-Meteo asked where the (free) Windy forecast ends (${omHits.length} requests)`);
@@ -1794,7 +1831,7 @@ async function go(page, name) {
         await page.mouse.click(water.x, water.y, { button: 'right' });
         await page.waitForTimeout(200);
         const menuItems = await page.locator('.pp-menu__item').allInnerTexts();
-        ok(menuItems.length === 4 && /Port weather here/.test(menuItems[0]) && /Tides here/.test(menuItems[1]) && /Add waypoint here/.test(menuItems[2]) && /SAR datum here/.test(menuItems[3]), 'right-click on open water: Port weather here · Tides here · Add waypoint here · SAR datum here');
+        ok(menuItems.length >= 4 && /Port weather here/.test(menuItems[0]) && /Tides here/.test(menuItems[1]) && /Add waypoint here/.test(menuItems[2]) && /SAR datum here/.test(menuItems[3]), 'right-click on open water: Port weather here · Tides here · Add waypoint here · SAR datum here');
         await page.locator('.pp-menu__item', { hasText: 'Tides here' }).click();
         await page.waitForTimeout(800);
         ok((await page.locator('.g-shell > .g-seg button.is-on').innerText()).includes('Tides') && localStoragePlace(await page.evaluate(() => localStorage.getItem('windy-plugin-passage-plan:place'))) !== placeAfter && (await page.evaluate(() => JSON.parse(localStorage.getItem('windy-plugin-passage-plan:v1')).route.waypoints.length)) === wpsNow.length, '"Tides here" opens Weather → Tides for that point, route unchanged');
@@ -1829,7 +1866,7 @@ async function go(page, name) {
         await go(page, 'Weather');
         await page.evaluate(() => { window.__hidden = true; document.dispatchEvent(new Event('visibilitychange')); });
         await page.locator('button', { hasText: /Get (latest )?forecast along route/ }).click();
-        await page.waitForSelector('.wo', { state: 'detached', timeout: 120000 });
+        await page.waitForSelector('.wo, .iw', { state: 'detached', timeout: 120000 });
         await page.evaluate(() => { window.__hidden = false; document.dispatchEvent(new Event('visibilitychange')); });
         const hidTxt = await page.locator('#pane').innerText();
         ok(/Done at \d\d:\d\d UTC: \d+ forecast points/.test(hidTxt) && counts.marine > 0 && counts.vis > 0, `forecast finishes with the tab hidden, sea / currents / visibility downloaded (${counts.marine} marine, ${counts.vis} visibility requests)`);
@@ -1871,7 +1908,7 @@ async function go(page, name) {
         const awTxt = await aw.innerText();
         ok(/\d+ points, every (0\.5|1|2|3|4|5|6)°/.test(awTxt), 'area from the route: grid size shown');
         await aw.locator('button', { hasText: 'Get weather' }).click();
-        await page.waitForSelector('.wo', { state: 'detached', timeout: 180000 });
+        await page.waitForSelector('.wo, .iw', { state: 'detached', timeout: 180000 });
         await page.waitForTimeout(500);
         ok(/Done at \d\d:\d\d UTC: \d+ of \d+ points/.test(await aw.innerText()) && /Fetched again by itself when Windy has a newer run/.test(await aw.innerText()), 'area weather downloaded; fetched again by itself when Windy has a newer run');
         ok((await page.locator('path.pp-wx-area').count()) === 1, 'the area is drawn on the map');
@@ -2370,6 +2407,104 @@ async function go(page, name) {
         await page.locator('[data-g="palette-btn"]').click();
         await page.waitForTimeout(200);
         ok(!/pp-night/.test(await page.evaluate(() => document.documentElement.className)), 'and back to Day');
+    }
+
+    // owner, 2026-12-10: T+ hours, right-click menu beside Windy's, ruler GC / RL, steady waypoint drag, no Windy flag on our clicks
+    {
+        await page.locator('.g-shell > .g-seg button', { hasText: 'Waypoints' }).click().catch(() => {});
+        const tp = (await page.locator('[data-g="tplus"]').first().innerText().catch(() => '')).trim();
+        const ctp = (await page.locator('[data-g="cursor-tplus"]').first().innerText().catch(() => '')).trim();
+        ok(/^T[+−]\d+ h$/.test(tp) && /T[+−]\d+ h$/.test(ctp), `T+ hours to the map time in the ship window ("${tp}") and the weather bar ("${ctp}")`);
+        const mapBox = await page.locator('#map').boundingBox();
+        // a plain click on open water still opens Windy's weather flag (Windy's own feature kept)
+        await page.evaluate(() => ((window).__pickerOpens = 0));
+        const water = await page.evaluate(() => {
+            const m = window.__map;
+            const sz = m.getSize();
+            for (let y = 200; y < sz.y - 200; y += 37)
+                for (let x = 120; x < sz.x - 120; x += 41) {
+                    const el = document.elementFromPoint(m.getContainer().getBoundingClientRect().left + x, m.getContainer().getBoundingClientRect().top + y);
+                    if (el && m.getContainer().contains(el) && !el.closest('.leaflet-marker-icon, .leaflet-interactive')) {
+                        const r = m.getContainer().getBoundingClientRect();
+                        return { x: r.left + x, y: r.top + y };
+                    }
+                }
+            return null;
+        });
+        if (water) await page.mouse.click(water.x, water.y);
+        await page.waitForTimeout(300);
+        const plainOpens = await page.evaluate(() => (window).__pickerOpens || 0);
+        ok(plainOpens === 1, `a plain click on the map still opens Windy's weather flag (${plainOpens})`);
+        // drag waypoint 2: the map holds still, a rubber band follows, no flag on release
+        // waypoint 2 in the middle of the map first (earlier steps may have moved the map)
+        await page.evaluate(() => {
+            const w = JSON.parse(localStorage.getItem('windy-plugin-passage-plan:v1')).route.waypoints[1];
+            window.__map.setView([w.lat, w.lon], Math.max(window.__map.getZoom(), 5), { animate: false });
+        });
+        await page.waitForTimeout(400);
+        const wp = page.locator('.pp-wp-icon').nth(1);
+        const b = await wp.boundingBox();
+        const c0 = await page.evaluate(() => { const c = window.__map.getCenter(); return [c.lat, c.lng]; });
+        await page.evaluate(() => ((window).__pickerOpens = 0));
+        await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2);
+        await page.mouse.down();
+        for (let k = 1; k <= 8; k++) await page.mouse.move(b.x + b.width / 2 + k * 8, b.y + b.height / 2 + k * 5);
+        await page.waitForTimeout(120);
+        const band = await page.locator('path.leaflet-interactive, path').evaluateAll(ps => ps.filter(p => p.getAttribute('stroke-dasharray') === '4 4' && p.getAttribute('stroke') === '#ffffff').length);
+        await page.mouse.up();
+        await page.waitForTimeout(900);
+        const c1 = await page.evaluate(() => { const c = window.__map.getCenter(); return [c.lat, c.lng]; });
+        const flagAfterDrag = await page.evaluate(() => (window).__pickerOpens || 0);
+        ok(band >= 1, `dragging a waypoint: a dashed rubber band to its neighbours (${band})`);
+        ok(Math.abs(c0[0] - c1[0]) < 1e-6 && Math.abs(c0[1] - c1[1]) < 1e-6, 'dragging a waypoint: the map stays where it was');
+        ok(flagAfterDrag === 0, `no Windy weather flag after dragging a waypoint (${flagAfterDrag})`);
+        await page.screenshot({ path: `${out}/68-drag.png` });
+        // right-click on open water: our menu to the left of the mouse (Windy's opens to the right), with the ruler
+        if (water) await page.mouse.click(water.x, water.y, { button: 'right' });
+        await page.waitForTimeout(300);
+        const mb = await page.locator('.pp-menu').boundingBox().catch(() => null);
+        // left of the mouse, or (no room on the left) to the right of Windy's menu (about 190 px wide)
+        ok(!!mb && water && (mb.x + mb.width <= water.x || mb.x >= water.x + 200), `right-click: our menu beside Windy's, never under it (menu ${mb ? Math.round(mb.x) : '?'}–${mb ? Math.round(mb.x + mb.width) : '?'} px, mouse at ${water ? Math.round(water.x) : '?'} px)`);
+        ok((await page.locator('.pp-menu__item', { hasText: 'Measure distance from here (ruler)' }).count()) === 1 && (await page.locator('.pp-menu__item', { hasText: 'Copy this position' }).count()) === 1, 'right-click menu: ruler and copy position');
+        await page.keyboard.press('Escape');
+        const mid = { x: mapBox.x + mapBox.width * 0.6, y: mapBox.y + mapBox.height * 0.35 };
+        await page.mouse.click(mid.x, mid.y, { button: 'right' });
+        await page.waitForTimeout(300);
+        const mb2 = await page.locator('.pp-menu').boundingBox().catch(() => null);
+        ok(!!mb2 && mb2.x + mb2.width <= mid.x, `right-click in the middle of the map: our menu left of the mouse, Windy's to the right (${mb2 ? Math.round(mb2.x + mb2.width) : '?'} ≤ ${Math.round(mid.x)})`);
+        await page.keyboard.press('Escape');
+        if (water) await page.mouse.click(water.x, water.y, { button: 'right' });
+        await page.waitForTimeout(300);
+        await page.screenshot({ path: `${out}/69-rightclick.png` });
+        await page.locator('.pp-menu__item', { hasText: 'Measure distance from here (ruler)' }).click();
+        await page.waitForTimeout(200);
+        await page.evaluate(() => ((window).__pickerOpens = 0));
+        const wpBefore = await page.evaluate(() => JSON.parse(localStorage.getItem('windy-plugin-passage-plan:v1')).route.waypoints.length);
+        // two points in the open middle of the map (away from the floating windows)
+        const p1 = { x: mapBox.x + mapBox.width * 0.45, y: mapBox.y + mapBox.height * 0.55 };
+        const p2 = { x: mapBox.x + mapBox.width * 0.7, y: mapBox.y + mapBox.height * 0.45 };
+        await page.mouse.move(p1.x, p1.y, { steps: 5 });
+        await page.mouse.click(p1.x, p1.y);
+        await page.mouse.move(p2.x, p2.y, { steps: 5 });
+        await page.mouse.click(p2.x, p2.y);
+        await page.waitForTimeout(300);
+        const rl = (await page.locator('[data-g="ruler-total"]').innerText().catch(() => '')).trim();
+        await page.locator('[data-g="ruler-bar"] button[data-act="GC"]').click();
+        await page.waitForTimeout(200);
+        const gc = (await page.locator('[data-g="ruler-total"]').innerText().catch(() => '')).trim();
+        const wpAfter = await page.evaluate(() => JSON.parse(localStorage.getItem('windy-plugin-passage-plan:v1')).route.waypoints.length);
+        const labels = await page.locator('.pp-ruler-lbl').count();
+        ok(/nm$/.test(rl) && /nm$/.test(gc) && parseFloat(gc) < parseFloat(rl) && labels >= 2 && !(await page.locator('.pp-ruler-lbl', { hasText: '0.00 nm' }).count()), `ruler: two legs, distance on each leg, total RL ${rl} → GC ${gc} (great circle shorter), no 0.00 nm leg`);
+        ok(wpAfter === wpBefore && (await page.evaluate(() => (window).__pickerOpens || 0)) === 0, 'ruler clicks never add waypoints or open Windy\'s flag');
+        await page.screenshot({ path: `${out}/70-ruler.png` });
+        await page.keyboard.press('Escape');
+        await page.waitForTimeout(200);
+        ok((await page.locator('[data-g="ruler-bar"]').count()) === 1 && (await page.locator('[data-g="ruler-bar"] button[data-act="done"]').count()) === 0, 'Esc stops the ruler; the line stays to read');
+        await page.locator('[data-g="ruler-bar"] button[data-act="clear"]').click();
+        await page.waitForTimeout(200);
+        ok((await page.locator('[data-g="ruler-bar"]').count()) === 0 && (await page.locator('.pp-ruler-lbl').count()) === 0, 'Clear takes the ruler off the map');
+        await page.locator('[data-g="ruler-bar"] button[data-act="RL"]').click().catch(() => {});
+        await page.evaluate(() => localStorage.setItem('windy-plugin-passage-plan:rulerMode', 'RL'));
     }
 
     // Updates: newer version found, one-click install through Windy, or the manual steps

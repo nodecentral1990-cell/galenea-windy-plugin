@@ -187,3 +187,10 @@ export function findPosition(line: string): { lat: number; lon: number; rest: st
     }
     return null;
 }
+
+/** Hours from now to a time, as on a forecast chart: "T+48 h", "T-3 h", "T+0 h" (owner, 2026-12-10: "it should show
+ *  T+(time) in hours as we move / scroll the weather ahead") */
+export function tPlus(t: number, now = Date.now()): string {
+    const h = Math.round((t - now) / 3600e3);
+    return h < 0 ? `T\u2212${-h} h` : `T+${h} h`;
+}

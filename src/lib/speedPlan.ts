@@ -15,7 +15,7 @@
 
 import { rhumbDirect, type LatLon } from './geo';
 import { newWaypoint, type PlanCalc, type Route, type Vessel, type Waypoint } from './model';
-import { barredRange, rpmAllowed, rpmLimits, sicwForRpm } from './speed';
+import { barredRange, rpmAllowed, rpmLimits, sicwForRpm, speedTableFor } from './speed';
 import { defaultSpeeds, fuelPerDay } from './optimise';
 import type { Level, WxPoint } from './weather';
 
@@ -674,7 +674,7 @@ function fmtPos(p: LatLon): string {
  * without the barred RPM ranges. Tables without RPM: speeds across the table in 0.5–1 kn steps.
  */
 export function speedOptions(vessel: Vessel, plannedSicw?: number): { options: SpeedOption[]; barredLeftOut: number } {
-    const table = vessel.speedTable ?? [];
+    const table = speedTableFor(vessel) ?? [];
     const rpms = table.filter(r => r.rpm != null && r.sicw != null && isFinite(r.rpm) && isFinite(r.sicw)).map(r => r.rpm as number);
     let barredLeftOut = 0;
     const out: SpeedOption[] = [];

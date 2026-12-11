@@ -16,7 +16,12 @@ export function closeMenu(): void {
     current = null;
 }
 
-export function openMenu(x: number, y: number, title: string, items: MenuItem[]): void {
+/**
+ * `besideWindy`: a right-click on the map also opens Windy's own menu (Route planner, Sounding …) just below and to the right
+ * of the mouse; ours then goes to the LEFT of the mouse so the two never cover each other (owner, 2026-12-10: "right click -
+ * windy menu and plug menu overlaps - sort this out"), or to the right of Windy's menu when there is no room on the left.
+ */
+export function openMenu(x: number, y: number, title: string, items: MenuItem[], opts: { besideWindy?: boolean } = {}): void {
     closeMenu();
     const el = document.createElement('div');
     el.className = 'pp-menu';
@@ -40,8 +45,16 @@ export function openMenu(x: number, y: number, title: string, items: MenuItem[])
     document.body.appendChild(el);
     // Keep it on screen
     const r = el.getBoundingClientRect();
-    el.style.left = `${Math.min(x, window.innerWidth - r.width - 8)}px`;
-    el.style.top = `${Math.min(y, window.innerHeight - r.height - 8)}px`;
+    let left = x;
+    let top = y;
+    if (opts.besideWindy) {
+        // Windy's menu: about 190 px wide, from the mouse down and to the right
+        left = x - r.width - 18;
+        if (left < 8) left = x + 214;
+        top = y - 12;
+    }
+    el.style.left = `${Math.max(8, Math.min(left, window.innerWidth - r.width - 8))}px`;
+    el.style.top = `${Math.max(8, Math.min(top, window.innerHeight - r.height - 8))}px`;
     current = el;
 
     const onDown = (ev: MouseEvent) => {

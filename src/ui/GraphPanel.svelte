@@ -114,7 +114,7 @@
                 <div class="gp__foot" bind:clientHeight={footSeen}>
                     <span><label class="gp__sw gp__sw--sm gp__marksw" title="Grey dashed lines where the ocean current forecast ends and where the weather forecast ends (climate after). Also in Settings → Map display → Windows and overlays." data-g="graph-marks"
                         ><input type="checkbox" checked={st.marks} on:change={e => setMarks(e.currentTarget.checked)} /><span class="knob" />Forecast-end marks</label
-                    > <b>{readT === hoverT ? ($phone ? 'At your finger' : 'At pointer') : 'At map time'}: {fmtTime(readT)} UTC</b> · yellow line = map time, green dashed = now{endMarks.length ? ', grey dashed = where a forecast ends' : ''} · {$phone ? 'touch a graph to read it and set the map time there' : 'click to set the map there'}</span>
+                    > <b>{readT === hoverT ? ($phone ? 'At your finger' : 'At pointer') : 'At map time'}: {fmtTime(readT)} UTC · {tPlus(readT)}</b> · yellow line = map time, green dashed = now{endMarks.length ? ', grey dashed = where a forecast ends' : ''} · {$phone ? 'touch a graph to read it and set the map time there' : 'click to set the map there'}</span>
                     <span class="gp__muted">{runInfo ? `Weather: ${runInfo.air} · waves ${runInfo.waves} · fetched ${runInfo.fetched}${$phone ? '.' : ''}` : 'No forecast for this plan yet: Weather tab → Get forecast (ship values only).'}{omWaves ? ` Waves from the backup wave forecast (Météo-France marine model) where Windy's had none: ${omWaves} of ${rows.length} times (marked OM in the table).` : ''}{noWaves ? ` No wave data at ${noWaves} times (neither Windy nor the backup forecast): no roll / pitch there.` : ''}{noLoss ? ` ${noLoss}` : ''} {$phone ? 'Roll / pitch are estimates. Planning aid only.' : 'RPM, power, slip, fuel from your speed table; roll / pitch are estimates. Planning aid only.'}</span>
                 </div>
             {/if}
@@ -139,7 +139,7 @@
     import { motionAt } from '../lib/motionEstimate';
     import { lossInputs } from '../lib/speed';
     import { lossMethodOf } from '../lib/model';
-    import { fmtTime } from '../lib/format';
+    import { fmtTime, tPlus } from '../lib/format';
     import { climateTick, plan, planKey, route, thresholds, timelineTs, vessel, wxPlanKey, wxSeries, wxSweepValid } from '../state';
     import { goToNow } from '../windy/nowTime';
     import { logEvent } from '../lib/activityLog';

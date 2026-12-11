@@ -204,6 +204,21 @@
         (also Settings → Map display). Night makes the panel and windows near-black with dim text and pictures, and darkens
         the map while Passagewise is open (switch "At night, also darken the map").</li>
 </ul></div></details>
+<details class="gd"><summary>Progress in the panel, read times, SOG and slip per waypoint, speed at different drafts</summary><div class="gd__b"><p class="pp-note"><b>Progress in the panel</b>: getting the forecast and "Read …" from Windy's map show a small card in the panel (under the Read buttons in Weather, at the top of other screens) with a Stop button, so you can keep working. While a <b>map read</b> runs, leave Windy's map, layers and time slider alone: the plugin moves them and puts them back at the end. Under the Read buttons a line says when each layer was read, in UTC, and how long ago.</p>
+<p class="pp-note"><b>Waypoint table</b>: <b>SOG exp.</b> = the speed over ground expected on the leg (speed through the water minus the weather loss plus the current, averaged over the leg). <b>SOG req.</b> = the speed over ground needed for a fixed ETA (📌), when there is one. <b>Slip</b> = (engine speed − speed through the water) ÷ engine speed; engine speed = RPM × propeller pitch. The RPM is the one you typed, else the one from your table; when a figure is missing the cell says what it needs (propeller pitch in Ship particulars, or an RPM).</p>
+<p class="pp-note"><b>Speed at different drafts</b>: a lighter ship makes more speed at the same RPM. In Settings → Speed, RPM and fuel type the mean draft your table is for, and add a <b>second table at another draft</b> (e.g. ballast: sea trial, model test or your own noon reports in good weather). The plugin then takes speed, fuel and power for each RPM between the two tables, in proportion to the present mean draft in Ship particulars. Outside the two drafts the nearer table is used as it is. With one table, no draft effect is guessed.</p></div></details>
+<details class="gd"><summary>Right-click menu, ruler, T+ hours and Windy's weather flag</summary><div class="gd__b"><ul>
+    <li><b>Right-click</b> on the map: Windy's own menu (Route planner, Sounding …) opens to the right of the mouse and the
+        Passagewise menu to the left, so neither covers the other. Passagewise: Port weather, Tides, Add waypoint, SAR datum,
+        <b>Measure distance from here (ruler)</b>, <b>Copy this position</b>.</li>
+    <li><b>Ruler</b>: after "Measure distance from here" the line follows the mouse; each click adds a point. Every leg shows
+        its distance and course; the bar shows the total and switches <b>RL</b> (constant course) / <b>GC</b> (great circle).
+        Esc or Done stops adding points (the line stays to read); Clear takes it off. It never changes your route.</li>
+    <li><b>T+ hours</b>: the ship window, the weather bar and the graphs show how many hours from now the map time is
+        (T+48 h = 48 hours ahead), as you move Windy's time slider.</li>
+    <li><b>Windy's weather flag</b> on a left click still opens as usual, but not when the click is for Passagewise:
+        dragging or clicking a waypoint, adding waypoints, picking a place, the SAR datum, the drift position, or the ruler.</li>
+</ul></div></details>
 <details class="gd"><summary>Ship's GPS (NMEA): the ship's own position and gyro</summary><div class="gd__b"><ul>
     <li>Settings → <b>Ship's GPS (NMEA)</b>. Then Motion → Live, the "My position" buttons (Drift, SAR, Port weather) and a
         small yellow ship on the map use the ship's GPS (and gyro heading) instead of this phone's or computer's location.

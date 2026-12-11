@@ -217,14 +217,14 @@ async function run(browser, W, H, out) {
     await page.locator('button', { hasText: /Get (latest )?forecast along route/ }).click();
     // the progress window: its card fits the screen and Stop can be pressed, below Windy's header
     {
-        const seen = await page.waitForSelector('.wo__card', { timeout: 5000 }).then(() => true).catch(() => false);
-        const cb = seen ? await page.locator('.wo__card').boundingBox().catch(() => null) : null;
-        const sb = seen ? await page.locator('.wo__card button', { hasText: 'Stop' }).boundingBox().catch(() => null) : null;
+        const seen = await page.waitForSelector('.wo__card, .iw', { timeout: 5000 }).then(() => true).catch(() => false);
+        const cb = seen ? await page.locator('.wo__card, .iw').first().boundingBox().catch(() => null) : null;
+        const sb = seen ? await page.locator('.wo__card button, .iw button', { hasText: 'Stop' }).first().boundingBox().catch(() => null) : null;
         const top = await safeTop();
         ok(!!cb && cb.x >= 0 && cb.x + cb.width <= W + 1 && cb.y >= top && !!sb && sb.height >= 37.5 && sb.y + sb.height <= H, `progress window: fits the phone, below Windy's header, with Stop on screen (${cb ? `${Math.round(cb.x)}–${Math.round(cb.x + cb.width)} px, top ${Math.round(cb.y)}` : 'not seen'})`);
         if (seen) await shot('p04a-progress');
     }
-    await page.waitForSelector('.wo', { state: 'detached', timeout: 180000 }).catch(() => {});
+    await page.waitForSelector('.wo, .iw', { state: 'detached', timeout: 180000 }).catch(() => {});
     await page.waitForTimeout(300);
     await shot('p04-weather'); await noSideScroll('Weather'); await scan('Weather');
     // progress window (it was open a moment ago): narrower than the screen

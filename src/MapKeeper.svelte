@@ -67,6 +67,8 @@
     import { startShipGps, stopShipGps } from './windy/shipGps';
     import { startShipGpsLayer, stopShipGpsLayer } from './windy/shipGpsLayer';
     import { startNightMode, stopNightMode } from './ui/nightMode';
+    import { clearRuler, ruler, rulerClickAt, startRuler, startRulerLayer, stopRulerLayer } from './windy/ruler';
+    import { startClickGuard, stopClickGuard } from './windy/clickGuard';
     import { sarPickAt, sarResult, sarState, setDatum } from './windy/sarJob';
     import { ensureGeoData } from './windy/geoDataLoad';
     import { startDriftClock, stopDriftClock } from './windy/driftJob';
@@ -120,6 +122,16 @@
     }
 
     /** Right-click on open water → the SAR datum there (the SAR section opens) */
+    /** Copy a position to the clipboard (owner, 2026-12-10: more functions in the right-click menu) */
+    function copyPos(lat: number, lon: number) {
+        const text = `${fmtLat(lat)} ${fmtLon(lon)}`;
+        try {
+            void navigator.clipboard?.writeText(text).catch(() => {});
+        } catch {
+            /* no clipboard */
+        }
+        logEvent('click', `Position copied: ${text}`);
+    }
     function sarDatumHere(lat: number, lon: number) {
         setDatum(lat, lon, Date.now(), 'right-click on the map');
         goScreenOrOpen({ tab: 'sar' });
@@ -149,6 +161,8 @@
         safe('SAR search pattern on the map', startSarLayer);
         safe("Ship's GPS on the map", startShipGpsLayer);
         safe('Night colours', startNightMode);
+        safe('Ruler', startRulerLayer);
+        safe('Windy weather flag only for clicks that are not ours', startClickGuard);
         safe("Ship's GPS link", () => void startShipGps(false).catch(() => {}));
         safe('Place marker', showMarker);
         safe('Weather area on the map', startAreaLayer);
@@ -179,7 +193,7 @@
                     store.set('timestamp', time);
                 },
                 pick(lat, lon) {
-                    return sarPickAt(lat, lon) || driftPickAt(lat, lon) || pickAt(lat, lon);
+                    return rulerClickAt(lat, lon) || sarPickAt(lat, lon) || driftPickAt(lat, lon) || pickAt(lat, lon);
                 },
                 onMapClick(lat, lon) {
                     if (!get(addMode)) return;
@@ -209,11 +223,22 @@
                         { label: sel.includes(uid) ? 'Unselect' : 'Add to selection', action: () => selectWp(uid, true) },
                         { label: `Port weather at WP${i + 1}`, action: () => placeHere(r.waypoints[i].lat, r.waypoints[i].lon, 'port') },
                         { label: `Tides at WP${i + 1}`, action: () => placeHere(r.waypoints[i].lat, r.waypoints[i].lon, 'tides') },
+                        { label: `Measure distance from WP${i + 1} (ruler)`, action: () => startRuler(r.waypoints[i].lat, r.waypoints[i].lon) },
                     ];
                     openMenu(x, y, `WP${i + 1}${r.waypoints[i].name ? ' · ' + r.waypoints[i].name : ''}`, items);
                 },
                 onLegMenu(beforeIndex, lat, lon, x, y) {
-                    openMenu(x, y, `Leg WP${beforeIndex} → WP${beforeIndex + 1}`, [{ label: 'Insert waypoint here', action: () => insertWaypoint(beforeIndex, lat, lon) }]);
+                    openMenu(
+                        x,
+                        y,
+                        `Leg WP${beforeIndex} → WP${beforeIndex + 1}`,
+                        [
+                            { label: 'Insert waypoint here', action: () => insertWaypoint(beforeIndex, lat, lon) },
+                            { label: 'Measure distance from here (ruler)', action: () => startRuler(lat, lon) },
+                            { label: 'Copy this position', action: () => copyPos(lat, lon) },
+                        ],
+                        { besideWindy: true },
+                    );
                 },
                 onWaterMenu(lat, lon, x, y) {
                     openMenu(x, y, `${fmtLat(lat, 1)} ${fmtLon(lon, 1)}`, [
@@ -221,9 +246,13 @@
                         { label: 'Tides here', action: () => placeHere(lat, lon, 'tides') },
                         { label: 'Add waypoint here (at the end of the route)', action: () => appendWaypoint(lat, lon) },
                         { label: 'SAR datum here', action: () => sarDatumHere(lat, lon) },
+                        // owner, 2026-12-10: "add more function to it ... a free hand rular - with option of gc or rl"
+                        { label: 'Measure distance from here (ruler)', action: () => startRuler(lat, lon) },
+                        { label: 'Copy this position', action: () => copyPos(lat, lon) },
+                        ...(get(ruler).pts.length ? [{ label: 'Clear the ruler', action: () => clearRuler() }] : []),
                         // owner, 2026-12-06: take the SAR pattern off the map from the map itself (panel open or closed)
                         ...(get(sarState).shown && get(sarResult) ? [{ label: 'Hide the SAR search pattern', action: () => hideSarPattern() }] : []),
-                    ]);
+                    ], { besideWindy: true });
                 },
                 legClickInserts: () => get(legClickInserts),
             });
@@ -256,6 +285,8 @@
             ['SAR', stopSarLayer],
             ["Ship's GPS", () => (stopShipGpsLayer(), stopShipGps())],
             ['Night colours', stopNightMode],
+            ['Ruler', stopRulerLayer],
+            ['Click guard', stopClickGuard],
             ['Weather by itself', stopAutoWeather],
             ['Weather area', stopAreaLayer],
             ['Place marker', hideMarker],
@@ -340,5 +371,12 @@
             : () => null;
     $: shipGlyphFn.set(glyph);
     $: layer && layer.renderShips(ships, now, p => `${fmtTime(p.time)} UTC`, glyph, $shipWeather, $shipStyle, $flagColors, $glyphStyle);
-    $: if ($followShip && now && layer) map.panTo([now.lat, now.lon], { animate: true, duration: 0.25 });
+    // "Keep the ship in the middle" follows the map TIME only (owner's report, 2026-12-10: dragging a waypoint made the map jump
+    // to "some other area": every route change moved the ship, and the map with it)
+    let followedTs: number | null = null;
+    $: if (!$followShip) followedTs = null;
+    $: if ($followShip && now && layer && followedTs !== $timelineTs) {
+        followedTs = $timelineTs;
+        map.panTo([now.lat, now.lon], { animate: true, duration: 0.25 });
+    }
 </script>
