@@ -14,3 +14,7 @@ test('description starts with this version and its publish date (owner, 2026-11-
     assert.ok(m, 'description begins with "Version x.y.z · published DD Mon YYYY."');
     assert.equal(m![1], config.version, 'the version in the description is this version: run `npm run stamp`');
 });
+
+test("description fits Windy's limit of 800 characters (Windy refused 0.47.0 at 939, 2026-12-14)", () => {
+    assert.ok(config.description.length <= 800, `description is ${config.description.length} characters`);
+});
