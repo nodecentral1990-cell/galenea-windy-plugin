@@ -93,6 +93,10 @@
     <input type="checkbox" bind:checked={$followShip} />
     Keep the ship centred on the map (the map follows the ship, north up)
 </label>
+<label class="check" data-g="set-simple" title="For vessels with no ECDIS (small ships, yachts, sailing and rowing boats): fewer settings, no RPM / fuel, no ECDIS route files, its own colours. Also the sail button in the header.">
+    <input type="checkbox" bind:checked={$simpleView} />
+    Simplified view: small craft, no ECDIS (sailing and rowing boats, small ships)
+</label>
 <label class="check" title="Route name, times in UTC, the ship and swell / sea / wind / current at the slider time">
     <input type="checkbox" bind:checked={$showShipBox} />
     Show the ship info window on the map (top left, drag to move)
@@ -128,7 +132,7 @@
     import { reopenWindows, resetAllWindows } from './floatWin';
     import { graphState } from './graphState';
     import { logEvent } from '../lib/activityLog';
-    import { cursorBar, glyphStyle, rangeRings, flagColors, followShip, nightMap, nightMode, panelDim, reopenTab, setPalette, route, shipStepH, shipStyle, shipWeather, showIsobars, showShipBox, updateRoute } from '../state';
+    import { simpleView, cursorBar, glyphStyle, rangeRings, flagColors, followShip, nightMap, nightMode, panelDim, reopenTab, setPalette, route, shipStepH, shipStyle, shipWeather, showIsobars, showShipBox, updateRoute } from '../state';
 
     function showAll() {
         reopenWindows();

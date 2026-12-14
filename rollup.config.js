@@ -5,6 +5,7 @@ import terser from '@rollup/plugin-terser';
 import serve from 'rollup-plugin-serve';
 import rollupSvelte from 'rollup-plugin-svelte';
 import { minCss } from './scripts/min-css.mjs';
+import { stripHints } from './scripts/hints.mjs';
 import { cssHash } from './scripts/css-hash.mjs';
 import rollupSwc from 'rollup-plugin-swc3';
 import rollupCleanup from 'rollup-plugin-cleanup';
@@ -54,6 +55,7 @@ export default {
     },
     plugins: [
         minCss(),
+        stripHints(),
         rollupSvelte({
             // short scoped class names (scripts/css-hash.mjs: Windy's upload size limit)
             compilerOptions: { cssHash },

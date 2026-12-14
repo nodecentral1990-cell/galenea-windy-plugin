@@ -1,5 +1,5 @@
 <!-- Settings: the owner's RPM / speed / fuel table, weather loss method and currents. -->
-{#if !part || part === 'table'}
+{#if (!part || part === 'table') && !$simpleView}
 <h5>Your RPM / speed / fuel table</h5>
 <p class="pp-note">Enter RPM, speed in calm water (SiCW), fuel per day and (optional) engine power for a few engine settings. Saved with the ship profile.</p>
 <label class="tdraft" data-g="table-draft">Mean draft this table is for (m) <input class="num" type="number" step="0.1" min="0" value={$vessel.speedTableDraft ?? ''} placeholder="any" on:change={e => setDraft('speedTableDraft', e)} /></label>
@@ -48,7 +48,7 @@
 <button class="pp-btn pp-btn--ghost" on:click={() => addRow('speedTable2')}><Icon name="plus" size={14} /> Add a row to the second table</button>
 <p class="pp-note" data-g="draft-blend-note">{blend.note}</p>
 {/if}
-{#if !part || part === 'barred'}
+{#if (!part || part === 'barred') && !$simpleView}
 <h5>Lowest and highest RPM</h5>
 <div class="rpm-lim" data-g="rpm-limits">
     <label>Min RPM <input class="num" type="number" step="1" min="0" value={$vessel.minRpm ?? ''} placeholder="none" on:change={e => setLim('minRpm', e)} /></label>
@@ -106,9 +106,9 @@
     <div class="pp-note g-hl">A rough estimate for a typical hull, not your ship's own data. <Hint title="Weather loss estimate"><p>Estimate uses the forecast wind and significant wave height against your heading, LBP, breadth, drafts, block
         coefficient, condition and ship type (Ship particulars). Method: Kwon (2008), with the coefficients as published in later papers.
         <b>Treat it as rough</b>: compare it with your ship's experience; if you know better, choose "My allowance per leg".
-        {#if !lossInputs($vessel)}<span class="pp-err">Needs LBP, breadth and drafts in Ship particulars: until then the weather loss is 0.</span>{/if}
+        {#if !lossInputs($vessel) && !small}<span class="pp-err">Needs LBP, breadth and drafts in Ship particulars: until then the weather loss is 0.</span>{/if}
         {#if !$weatherReady}<span class="pp-err">Get the forecast in the Weather tab first.</span>{/if}</p></Hint></div>
-    {#if !lossInputs($vessel)}<div class="pp-note pp-err">Weather loss needs LBP, breadth and drafts (Ship particulars): until they are filled in it is 0.</div>{/if}
+    {#if !lossInputs($vessel) && !small}<div class="pp-note pp-err">Weather loss needs LBP, breadth and drafts (Ship particulars): until they are filled in it is 0.</div>{/if}
 {/if}
 {/if}
 
@@ -119,7 +119,10 @@
     import Hint from './base/Hint.svelte';
     import { currentsOn, lossMethodOf, type BarredRpm, type SpeedRow } from '../lib/model';
     import { draftBlend, lossInputs } from '../lib/speed';
-    import { planKey, route, updateRoute, vessel, wxPlanKey, wxSeries, wxSweepValid } from '../state';
+    import { craftOf } from '../lib/shipTypes';
+    // sailing yacht / rowing boat: no Kwon estimate (it is for ships)
+    $: small = ['sail', 'row'].includes(craftOf($vessel));
+    import { planKey, route, simpleView, updateRoute, vessel, wxPlanKey, wxSeries, wxSweepValid } from '../state';
     import { derived } from 'svelte/store';
 
     const weatherReady = derived([wxSeries, wxPlanKey, planKey], ([s, a, b]) => s.length > 0 && a === b);

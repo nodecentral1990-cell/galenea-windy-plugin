@@ -72,6 +72,38 @@ export function loadGuide(): Promise<string> {
     return loading;
 }
 
+let hintsP: Promise<Record<string, string>> | null = null;
+const hintsOk = (d: unknown): d is { hints: Record<string, string> } => !!d && typeof (d as { hints?: unknown }).hints === 'object';
+/** The ⓘ explanations (data/help/hints.json, made by scripts/hints.mjs): key → html; the kept copy when there is no internet */
+export function loadHints(): Promise<Record<string, string>> {
+    if (!hintsP)
+        hintsP = (async () => {
+            if (IS_APP) {
+                const r = await fetch(BASE + 'hints.json');
+                const d = r.ok ? await r.json() : null;
+                if (!hintsOk(d)) throw new Error('hints missing in the app');
+                return d.hints;
+            }
+            const kept = await idbGet<{ v: string; hints: Record<string, string> }>('help:hints').catch(() => undefined);
+            if (kept && kept.v === config.version && hintsOk(kept)) return kept.hints;
+            try {
+                const r = await fetch(BASE + 'hints.json', { cache: 'no-cache' });
+                if (!r.ok) throw new Error(`HTTP ${r.status}`);
+                const d = await r.json();
+                if (!hintsOk(d)) throw new Error('not the explanations');
+                idbSet('help:hints', { v: config.version, hints: d.hints }).catch(() => {});
+                return d.hints;
+            } catch (e) {
+                if (kept && hintsOk(kept)) return kept.hints;
+                throw e;
+            }
+        })().catch(e => {
+            hintsP = null;
+            throw e;
+        });
+    return hintsP;
+}
+
 let older: Promise<ReleaseNote[]> | null = null;
 /** Release notes of the versions no longer in the plugin (0.23.0 to 0.38.0), newest first; [] when they cannot be had */
 export function loadOlderNotes(): Promise<ReleaseNote[]> {

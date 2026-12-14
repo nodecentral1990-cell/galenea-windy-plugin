@@ -363,7 +363,7 @@ async function go(page, name) {
 
     const leeTxt = await shipSec.innerText();
     ok(/Wind drift used:\s*\d+\.\d % of the wind speed/.test(leeTxt) && /typical windage height/.test(leeTxt), 'wind drift estimated by the plugin: ' + (leeTxt.match(/Wind drift used:[^)]+\)/) || [''])[0]);
-    ok((await shipSec.locator('select').nth(1).locator('option').count()) >= 12, 'more ship types offered');
+    ok((await shipSec.locator('.sh-top select').locator('option').count()) >= 14, 'more ship types offered (yacht and rowing boat included)');
 
     // Settings: roll and pitch estimate, bilge keel in 3 sections
     const motSec = await settings('Roll and pitch estimate');
@@ -1235,6 +1235,88 @@ async function go(page, name) {
         ok(/⚠/.test(await page.locator('[data-g="graph-warn-at"]').innerText().catch(() => '')), 'pointing at a warning time: the warning in words, in red, in the graph footer');
         ok((await page.locator('.gp__endlbl').allInnerTexts()).every(t => !/Current forecast ends/.test(t)), 'end mark reads "Currents forecast end" (owner, 2026-12-14)');
         await page.screenshot({ path: `${out}/22c-graphs-warnings.png` });
+        // owner, 2026-12-14: simplified view for small craft (sail button in the header)
+        await page.locator('[data-g="simple-btn"]').click();
+        await page.waitForTimeout(300);
+        await go(page, 'Route');
+        await page.waitForTimeout(200);
+        const segs = await page.locator('.g-seg').first().innerText();
+        const navTxt = await page.locator('nav.g-nav').innerText();
+        const fmts = await page.locator('#pane select[title="File type to save"] option').allInnerTexts();
+        const heads = await page.locator('#pane table').first().locator('thead').innerText();
+        const cls = await page.evaluate(() => document.documentElement.classList.contains('pp-simple'));
+        const accent = await page.evaluate(() => getComputedStyle(document.querySelector('.pp')).getPropertyValue('--g-accent').trim());
+        ok(cls && (await page.locator('[data-g="simple-bar"]').count()) === 1 && accent === '#19b3a0', `simplified view on: band under the header, own colours (accent ${accent})`);
+        ok(!/Speed & fuel/.test(segs) && /Compare/.test(navTxt) && !/Optimise/.test(navTxt), 'simplified view: no Speed & fuel view, Optimise shows as Compare: ' + navTxt.replace(/\s+/g, ' '));
+        ok(fmts.length > 0 && fmts.every(f => !/RTZ|RT3|BVS|JRC|Furuno/.test(f)) && fmts.some(f => /GPX/.test(f)), 'simplified view: no ECDIS route files (' + fmts.join(', ') + ')');
+        ok(!/\bRPM\b/.test(heads) && !/Slip/.test(heads) && /SOG exp/.test(heads), 'simplified view: waypoint table without RPM, 0-slip and slip');
+        await page.screenshot({ path: `${out}/50-simple-route.png` });
+        await go(page, 'Settings');
+        await page.waitForTimeout(200);
+        const chips = await page.locator('.st-index').innerText();
+        ok(!/Roll & pitch|Optimiser|Speed & course/.test(chips) && /Speed/.test(chips), 'simplified view: fewer settings groups: ' + chips.replace(/\s+/g, ' '));
+        await page.screenshot({ path: `${out}/51-simple-settings.png` });
+        await page.locator('[data-g="simple-off"]').click();
+        await page.waitForTimeout(300);
+        ok(!(await page.evaluate(() => document.documentElement.classList.contains('pp-simple'))) && (await page.locator('[data-g="simple-bar"]').count()) === 0 && /Optimise/.test(await page.locator('nav.g-nav').innerText()), 'Full view button: back to the full view as it was');
+        await go(page, 'Route');
+        // owner, 2026-12-14: boat types with their own settings and drawing, sailing speed from the wind, comfort limits,
+        // departure times compared
+        {
+            const ship = await settings('Ship particulars');
+            const typeSel = ship.locator('.sh-top select');
+            const oldType = await typeSel.inputValue();
+            await typeSel.selectOption('sail');
+            await page.waitForTimeout(200);
+            const sailTxt = await ship.innerText();
+            ok((await ship.locator('[data-g="boat-picture"][data-type="sail"]').count()) === 1 && /Waterline length/.test(sailTxt) && /Boat name/.test(sailTxt) && !/GM \(m/.test(sailTxt) && (await ship.locator('[data-g="sail-speed"]').count()) === 1, 'Sailing yacht: drawing of a yacht, boat boxes (waterline, beam, draft), no GM / roll period; sailing speed section');
+            const prev = await ship.locator('[data-g="sail-preview"]').innerText();
+            const nums = (prev.match(/\d+\.\d/g) || []).map(Number);
+            ok(nums.length === 5 && nums[2] > nums[1] && nums[1] > nums[0], 'sailing speeds in 12 kn of wind: beam reach faster than close-hauled faster than dead upwind (' + prev + ')');
+            await typeSel.selectOption('row');
+            await page.waitForTimeout(200);
+            ok((await ship.locator('[data-g="boat-picture"][data-type="row"]').count()) === 1 && (await ship.locator('[data-g="row-note"]').count()) === 1, 'Ocean rowing boat: its drawing and the rowing-speed note');
+            await page.screenshot({ path: `${out}/52-boat-row.png` });
+            const lim = await settings('Weather limits');
+            const hsOrig = await lim.locator('.hs input').nth(1).inputValue();
+            await lim.locator('.hs input').nth(1).fill('5.5'); await lim.locator('.hs input').nth(1).dispatchEvent('change');
+            await page.waitForTimeout(100);
+            const hsBefore = await lim.locator('.hs input').nth(1).inputValue();
+            await lim.locator('[data-g="comfort-row"]').click();
+            await page.waitForTimeout(150);
+            const hsLim = await lim.locator('.hs input').nth(1).inputValue();
+            ok(hsLim === '4' && (await lim.locator('[data-g="comfort-done"]').count()) === 1, 'comfort limits: rowing-boat starting points filled in (SWH limit ' + hsLim + ' m), with Undo');
+            await lim.locator('[data-g="comfort-done"] button', { hasText: 'Undo' }).click();
+            await page.waitForTimeout(150);
+            ok((await lim.locator('.hs input').nth(1).inputValue()) === hsBefore, 'comfort limits: Undo puts the earlier limits back (SWH limit ' + hsBefore + ')');
+            await lim.locator('.hs input').nth(1).fill(hsOrig); await lim.locator('.hs input').nth(1).dispatchEvent('change');
+            const ship2 = await settings('Ship particulars');
+            await ship2.locator('.sh-top select').selectOption(oldType);
+            await page.waitForTimeout(150);
+            // departure times
+            await go(page, 'Optimise');
+            await page.locator('.g-seg__opt', { hasText: 'Departure times' }).click();
+            await page.waitForTimeout(200);
+            await page.locator('[data-g="dep-run"]').click();
+            await page.waitForTimeout(800);
+            const depRows = await page.locator('[data-g="dep-row"]').count();
+            const bestTxt = await page.locator('[data-g="dep-row"].best').innerText().catch(() => '');
+            ok(depRows === 8 && /Best/.test(bestTxt), `departure times: ${depRows} departures compared, best marked (${bestTxt.replace(/\s+/g, ' ').slice(0, 90)})`);
+            await page.screenshot({ path: `${out}/53-departures.png` });
+            // the ⓘ texts come from data/help/hints.json since 0.47 (scripts/hints.mjs)
+            await page.locator('[data-g="departures"] button.g-hint').first().click();
+            await page.waitForTimeout(600);
+            const popTxt = await page.locator('.g-pop__body').innerText().catch(() => '');
+            ok(/Best/.test(popTxt) && popTxt.length > 200 && !/Loading/.test(popTxt), 'ⓘ explanation loaded from the help file: ' + popTxt.slice(0, 60));
+            await page.keyboard.press('Escape');
+            await page.waitForTimeout(150);
+            await page.locator('[data-g="dep-row"]').nth(1).locator('[data-g="dep-use"]').click();
+            await page.waitForTimeout(300);
+            ok((await page.locator('[data-g="dep-row"]').nth(1).locator('[data-g="dep-use"]').innerText()) === 'In use', 'departure times: Use sets the ETD (row now "In use")');
+            await page.locator('[data-g="dep-row"]').nth(0).locator('[data-g="dep-use"]').click();
+            await page.waitForTimeout(300);
+            await go(page, 'Route');
+        }
         await page.locator('.gp__pick').nth(2).click();
         await page.locator('.gp__pop [data-g="graph-te-all"]').click();
         await page.mouse.click(5, 5);

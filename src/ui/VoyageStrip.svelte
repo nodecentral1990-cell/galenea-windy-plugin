@@ -43,7 +43,7 @@
                     <span>The forecast does not cover the rest of this voyage.</span>
                 {/if}
                 {#if spd.sog != null}
-                    <span class="g-voy__wide" data-g="strip-sog">{$route.mode === 'eta' || $plan.requiredSog != null ? 'SOG required' : 'SOG for this ETA'} <b>{($plan.requiredSog ?? spd.sog).toFixed(1)} kn</b>{#if spd.rpm}{' at '}<b>{spd.rpm} RPM</b>{/if}</span>
+                    <span class="g-voy__wide" data-g="strip-sog">{$route.mode === 'eta' || $plan.requiredSog != null ? 'SOG required' : 'SOG for this ETA'} <b>{($plan.requiredSog ?? spd.sog).toFixed(1)} kn</b>{#if spd.rpm && !$simpleView}{' at '}<b>{spd.rpm} RPM</b>{/if}</span>
                 {/if}
                 {#if info}
                     <span class="g-voy__prov" data-g="strip-prov">
@@ -80,8 +80,9 @@
     import { FORECAST_OLD_H, forecastAge, worstAhead } from '../lib/voyageStrip';
     import { logEvent } from '../lib/activityLog';
     import { lossInputs, speedSummary } from '../lib/speed';
+    import { craftOf } from '../lib/shipTypes';
     import { lossMethodOf } from '../lib/model';
-    import { climateTick, etaRange, phone, plan, planKey, route, sim, tableStepH, thresholds, vessel, wxPlanKey, wxSeries, wxSweepValid } from '../state';
+    import { climateTick, etaRange, phone, plan, planKey, route, sim, simpleView, tableStepH, thresholds, vessel, wxPlanKey, wxSeries, wxSweepValid } from '../state';
     import { refreshWeather, weatherBusy, WX_BY, wxOffline } from '../windy/weatherJobs';
     $: spd = speedSummary($sim);
 
@@ -116,7 +117,7 @@
         : '';
     // what is missing because of it, in words (owner, 2026-11-26: say when the weather slow-down is not worked out)
     $: noRoll = hasRoute && guard(() => !$vessel.lbp || !rollPeriodFor($vessel).value, false);
-    $: noLoss = hasRoute && guard(() => lossMethodOf($route) === 'kwon' && !lossInputs($vessel), false);
+    $: noLoss = hasRoute && guard(() => lossMethodOf($route) === 'kwon' && !lossInputs($vessel) && !['sail', 'row'].includes(craftOf($vessel)), false);
     $: shipEffect = [noRoll ? 'no roll checks' : '', noLoss ? 'no weather slow-down in the SOG and ETA' : ''].filter(Boolean).join(' and ');
 
     function openFile() {

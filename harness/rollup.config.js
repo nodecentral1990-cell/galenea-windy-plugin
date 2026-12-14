@@ -3,6 +3,7 @@ import resolve from '@rollup/plugin-node-resolve';
 import commonjs from '@rollup/plugin-commonjs';
 import rollupSvelte from 'rollup-plugin-svelte';
 import { minCss } from '../scripts/min-css.mjs';
+import { stripHints } from '../scripts/hints.mjs';
 import { cssHash } from '../scripts/css-hash.mjs';
 import rollupSwc from 'rollup-plugin-swc3';
 import { less } from 'svelte-preprocess-less';
@@ -26,6 +27,7 @@ export default {
     plugins: [
         stubs,
         minCss(),
+        stripHints(),
         rollupSvelte({
             // short scoped class names (scripts/css-hash.mjs: Windy's upload size limit)
             compilerOptions: { cssHash },

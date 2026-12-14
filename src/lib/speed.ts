@@ -12,7 +12,8 @@
 import { norm180, norm360 } from './geo';
 import { lossMethodOf, type BarredRpm, type LegCalc, type PlanCalc, type Route, type SpeedRow, type TrackPoint, type Vessel } from './model';
 import { beaufort, relFrom, type WxPoint } from './weather';
-import { estimateLeeway, shipTypeOf } from './shipTypes';
+import { craftOf, estimateLeeway, shipTypeOf } from './shipTypes';
+import { sailSpeed } from './sailing';
 
 const HOUR = 3600_000;
 
@@ -430,8 +431,13 @@ export function simulate(route: Route, base: PlanCalc, vessel: Vessel, env: Env,
         return { plan: base, legs: [], totalFuelT: null, notes };
     }
     const method = lossMethodOf(route);
-    const li = method === 'kwon' ? lossInputs(vessel) : null;
-    if (method === 'kwon' && !li) notes.push('Weather loss estimate needs LBP, breadth and drafts (⚙ Settings → Ship particulars): using your allowances instead.');
+    // small craft (owner, 2026-12-14): Kwon's weather loss is for ships; a sailing yacht's speed comes from the wind (polar),
+    // a rowing boat keeps your speed and your allowance per leg
+    const craft = craftOf(vessel);
+    const shipLike = craft === 'ship' || craft === 'motor';
+    const li = method === 'kwon' && shipLike ? lossInputs(vessel) : null;
+    if (method === 'kwon' && shipLike && !li) notes.push('Weather loss estimate needs LBP, breadth and drafts (⚙ Settings → Ship particulars): using your allowances instead.');
+    if (craft === 'sail') notes.push(vessel.sailPolar ? `Sailing speed from your polar${vessel.sailPolarName ? ` (${vessel.sailPolarName})` : ''}.` : 'Sailing speed from a generic cruising-yacht shape (rough): load your boat\'s polar in Ship particulars.');
     if (method === 'kwon' && li?.cbTypical) notes.push(`Block coefficient not set: the typical ${li.cb} for this ship type is used.`);
     const leeway = vessel.leewayPct ?? estimateLeeway(vessel).pct;
     const driftAngle = vessel.driftAngleDeg ?? 0;
@@ -560,9 +566,11 @@ export function simulate(route: Route, base: PlanCalc, vessel: Vessel, env: Env,
                     sicw = stw + loss;
                 }
             } else {
-                sicw = planned;
-                loss = li ? weatherLossKn(w, p.course, sicw, li) : leg.allowance;
-                stw = Math.max(0.5, sicw - loss);
+                // sailing yacht: the speed through the water from the wind at this place and time (your speed where there is no wind data)
+                const sail = craft === 'sail' ? sailSpeed(vessel, w?.windKn, w?.windDir != null ? relFrom(w.windDir, p.course) : null) : null;
+                sicw = sail ?? planned;
+                loss = sail != null ? 0 : li ? weatherLossKn(w, p.course, sicw, li) : leg.allowance;
+                stw = Math.max(sail != null ? 0.3 : 0.5, sicw - loss);
             }
             const g = sogWithCurrent(stw, p.course, cur);
             const sog = Math.max(0.5, g.sog);

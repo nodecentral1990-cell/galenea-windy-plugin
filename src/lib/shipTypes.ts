@@ -20,7 +20,12 @@ export type ShipTypeId =
     | 'reefer'
     | 'offshore'
     | 'yacht'
+    | 'sail'
+    | 'row'
     | 'other';
+
+/** What kind of craft: ship (engine, ECDIS), motor yacht, sailing yacht (speed from the wind), rowing boat (owner, 2026-12-14) */
+export type Craft = 'ship' | 'motor' | 'sail' | 'row';
 
 export interface ShipTypeInfo {
     id: ShipTypeId;
@@ -31,6 +36,8 @@ export interface ShipTypeInfo {
     cb: number;
     /** Typical average height of the ship's side above the waterline, incl. deck cargo / superstructure, m */
     windH: { laden: number; ballast: number };
+    /** Kind of craft (empty = ship) */
+    craft?: Craft;
 }
 
 export const SHIP_TYPES: ShipTypeInfo[] = [
@@ -46,8 +53,14 @@ export const SHIP_TYPES: ShipTypeInfo[] = [
     { id: 'passenger', label: 'Passenger / cruise', kwon: 'other', cb: 0.65, windH: { laden: 40, ballast: 40 } },
     { id: 'reefer', label: 'Reefer', kwon: 'other', cb: 0.6, windH: { laden: 12, ballast: 14 } },
     { id: 'offshore', label: 'Offshore supply (PSV / AHTS)', kwon: 'other', cb: 0.7, windH: { laden: 8, ballast: 8 } },
-    { id: 'yacht', label: 'Motor yacht', kwon: 'other', cb: 0.45, windH: { laden: 8, ballast: 8 } },
+    { id: 'yacht', label: 'Motor yacht', kwon: 'other', cb: 0.45, windH: { laden: 8, ballast: 8 }, craft: 'motor' },
+    // small craft (owner, 2026-12-14: "add yacht and rowing boat"): windage heights are rough guesses (hull plus rig / cabins)
+    { id: 'sail', label: 'Sailing yacht', kwon: 'other', cb: 0.4, windH: { laden: 2.5, ballast: 2.5 }, craft: 'sail' },
+    { id: 'row', label: 'Ocean rowing boat', kwon: 'other', cb: 0.45, windH: { laden: 1.2, ballast: 1.2 }, craft: 'row' },
 ];
+
+/** Kind of craft of the ship type chosen in Ship particulars */
+export const craftOf = (v: Vessel): Craft => shipTypeOf(v.shipType).craft ?? 'ship';
 
 /** Type info; old saved value 'other' is read as general cargo */
 export function shipTypeOf(id: string | undefined | null): ShipTypeInfo {

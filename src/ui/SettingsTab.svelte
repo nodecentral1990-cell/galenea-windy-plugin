@@ -19,7 +19,8 @@
         <summary><Icon name={sec.icon} size={16} /><span class="st-title">{sec.title}</span><span class="hint">{sec.hint}</span><span class="st-chev"><Icon name="chevronDown" size={16} /></span></summary>
         <div class="body">
             {#if sec.usedIn.length}
-                <div class="st-used">Used in: {#each sec.usedIn as u, i}{i ? ' · ' : ''}<button type="button" class="st-used__link" on:click={() => goScreen({ tab: u.tab, seg: u.seg })}>{u.label}</button>{/each}</div>
+                {@const used = sec.usedIn.filter(u => !$simpleView || !((u.tab === 'route' && u.seg === 'speed') || (u.tab === 'optimise' && u.seg !== 'compare')))}
+                <div class="st-used">Used in: {#each used as u, i}{i ? ' · ' : ''}<button type="button" class="st-used__link" on:click={() => goScreen({ tab: u.tab, seg: u.seg })}>{u.label}</button>{/each}</div>
             {/if}
             <SettingsGroup id={sec.id} />
         </div>
@@ -33,9 +34,14 @@
     import SettingsGroup from './settings/SettingsGroup.svelte';
     import { searchGroups } from './settings/registry';
     import { goScreen } from './nav';
+    import { simpleView } from '../state';
+    import { SIMPLE_HIDDEN_GROUPS } from '../lib/simpleView';
 
     let query = '';
-    $: shown = searchGroups(query);
+    // simplified view (owner, 2026-12-14): fewer settings (lib/simpleView.ts)
+    $: shown = searchGroups(query)
+        .filter(g => !$simpleView || !SIMPLE_HIDDEN_GROUPS.includes(g.id))
+        .map(g => ($simpleView && g.id === 'speed' ? { ...g, title: 'Weather slow-down and currents', short: 'Speed', hint: 'weather loss, ocean currents' } : g));
 
     async function jump(id: string) {
         openSections.update(l => [...new Set([...l, id])]);

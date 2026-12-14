@@ -19,6 +19,11 @@ const CSS = String.raw`
 }
 .pp[data-g-dim] { --g-text-1: #d6dbe0; --g-text-2: #a7afb8; --g-accent: #3f82d6; --g-bg-1: #14171b; --g-bg-2: #1c2127; }
 /* Night (owner, 2026-12-08: "add a dark mode also"): near-black, dim text, pictures dimmed; the map too when chosen */
+.pp-simple .pp { --g-accent: #19b3a0; --g-accent-hover: #3ccbb9; --g-accent-soft: rgba(25,179,160,.18); --g-on-accent: #03201c; --g-info: #4fd1c0; --g-bg-0: #0c1615; --g-bg-1: #12201f; --g-bg-2: #192b29; --g-bg-3: #213633; --g-border: #22403b; --g-border-strong: #2d544e; }
+.pp-simple .pp.g-shell .g-head { box-shadow: inset 0 -3px 0 #19b3a0; }
+.pp .g-simplebar { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin: 4px 0 6px; padding: 6px 10px; border-radius: var(--g-r-m); background: linear-gradient(90deg, rgba(25,179,160,.28), rgba(25,179,160,.08)); border: 1px solid #19b3a0; color: var(--g-text-1); font-size: 12px; }
+.pp .g-simplebar b { color: #6fe3d3; letter-spacing: .3px; }
+.pp .g-simplebar .g-btn { margin-left: auto; }
 .pp-night .pp { --g-bg-0: #000; --g-bg-1: #040506; --g-bg-2: #0a0c0e; --g-bg-3: #111417; --g-border: #1b2025; --g-border-strong: #252b31; --g-text-1: #9aa2aa; --g-text-2: #737b83; --g-text-3: #565d64; --g-accent: #2f5f99; --g-accent-hover: #3a6daa; --g-accent-soft: rgba(47,95,153,.18); --g-on-accent: #c7d2de; --g-warn: #b8892f; --g-danger: #b84444; --g-ok: #2f9a6b; --g-info: #5b88bf; background-color: #000; color: var(--g-text-1); }
 .pp-night .pp svg:not(.g-icon), .pp-night .pp canvas, .pp-night .pp img { filter: brightness(.62); }
 .pp-night .pp input, .pp-night .pp select, .pp-night .pp textarea { background-color: #07090b; color: var(--g-text-1); border-color: var(--g-border-strong); }

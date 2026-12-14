@@ -57,6 +57,7 @@
         lifebuoy: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/><path d="m5.6 5.6 3.6 3.6M14.8 14.8l3.6 3.6M18.4 5.6l-3.6 3.6M9.2 14.8l-3.6 3.6"/>',
         snow: '<path d="M12 2v20M4.9 7l14.2 10M19.1 7 4.9 17"/><path d="m9 4 3 2 3-2M9 20l3-2 3 2"/>',
         ruler: '<path d="M3 17 17 3l4 4L7 21Z"/><path d="m7 13 2 2M10 10l2 2M13 7l2 2"/>',
+        sail: '<path d="M12 3v14"/><path d="M12 4 5 15h7"/><path d="M12 6l5 9h-5"/><path d="M3 18h18l-2 3H5Z"/>',
         ship: '<path d="M3 15h18l-3 5H6Z"/><path d="M6 15V9h12v6M10 9V5h4v4"/>',
         book: '<path d="M4 4h6a3 3 0 0 1 3 3v13a2 2 0 0 0-2-2H4ZM20 4h-6a3 3 0 0 0-1 0"/><path d="M20 4v14h-7"/>',
         sparkle: '<path d="M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5 18 18M18 6l-2.5 2.5M8.5 15.5 6 18"/>',

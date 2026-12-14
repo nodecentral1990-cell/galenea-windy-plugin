@@ -17,7 +17,7 @@
             <span class="g-pop__title">{title}</span>
             <button type="button" class="g-pop__x" aria-label="Close" on:click={close}>✕</button>
         </div>
-        <div class="g-pop__body"><slot /></div>
+        {#if hk}<div class="g-pop__body" use:fill={hk}><p class="g-hint__wait">Loading the explanation…</p></div>{:else}<div class="g-pop__body"><slot /></div>{/if}
     </div>
 {/if}
 
@@ -30,8 +30,28 @@
     import { onDestroy, tick } from 'svelte';
     import Icon from './Icon.svelte';
     import { logEvent } from '../../lib/activityLog';
+    import { loadHints, safeGuide } from '../../windy/helpLoad';
+
+    // the text of a moved explanation, put in through the help files' whitelist of tags
+    function fill(node: HTMLElement, key: string) {
+        let live = true;
+        loadHints()
+            .then(h => {
+                if (!live) return;
+                const html = h[key];
+                if (!html) throw new Error('no such explanation');
+                node.replaceChildren(safeGuide(html));
+                place();
+            })
+            .catch(() => {
+                if (live) node.replaceChildren(safeGuide('<p>This explanation comes with the help files, which could not be downloaded now (no internet?). Help → Guide has the same subjects once they are in.</p>'));
+            });
+        return { destroy: () => (live = false) };
+    }
 
     export let title: string;
+    /** key of an explanation kept in data/help/hints.json (set at build time by scripts/hints.mjs), else the slot is shown */
+    export let hk: string | null = null;
     export let size = 16;
     /** Preferred width of the pop-over, px */
     export let width = 340;

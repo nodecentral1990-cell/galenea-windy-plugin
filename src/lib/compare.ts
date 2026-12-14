@@ -46,6 +46,10 @@ export interface RouteSummary {
     imoH: number;
     /** Share of the voyage time that had forecast data (0–1) */
     wxCover: number;
+    /** Highest wind (kn) and SWH (m) met, and hours beyond the forecast (usual weather of the month, C) (departure comparison, 2026-12-14) */
+    maxWindKn: number | null;
+    maxHs: number | null;
+    climH: number;
     problems: string[];
 }
 
@@ -83,6 +87,9 @@ export function summarize(route: Route, vessel: Vessel, th: Thresholds, env: Env
         waveLimitH: 0,
         imoH: 0,
         wxCover: 0,
+        maxWindKn: null,
+        maxHs: null,
+        climH: 0,
         problems: [...plan.problems],
     };
     if (plan.etd == null || plan.eta == null || !plan.legs.length) {
@@ -141,6 +148,9 @@ export function summarize(route: Route, vessel: Vessel, th: Thresholds, env: Env
         const wx = env.wx(p, p.t);
         if (!wx) continue;
         covered += dtH;
+        if (wx.clim) out.climH += dtH;
+        if (wx.windKn != null && (out.maxWindKn == null || wx.windKn > out.maxWindKn)) out.maxWindKn = wx.windKn;
+        if (wx.hs != null && (out.maxHs == null || wx.hs > out.maxHs)) out.maxHs = wx.hs;
         if (wx.windKn != null && wx.windKn > GALE_KN) out.galeH += dtH;
         const hits = checkLimits(wx, p.course, th).filter(h => h.level === 2);
         if (hits.some(h => h.what === 'Wind')) out.windLimitH += dtH;

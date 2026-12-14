@@ -1,5 +1,12 @@
 {#if !part || part === 'thresholds'}
 <h4>Weather thresholds <span class="pp-note">(values apply to port and starboard)</span></h4>
+<!-- comfort limits by kind of craft (owner, 2026-12-14) -->
+<div class="lt-presets" data-g="comfort-presets">
+    <span>Starting points for:</span>
+    {#each PRESETS as [c, name]}<button class="pp-btn small" class:pp-on={craftOf($vessel) === c} data-g="comfort-{c}" on:click={() => applyPreset(c, name)}>{name}</button>{/each}
+    <Hint title="Comfort limits"><p>Fills the table below with round starting figures for the kind of craft (your ship type in Ship particulars is marked). They are the plugin's own figures, <b>not a standard</b>: set your own from experience. For context, the Australian Bureau of Meteorology says winds above 15 kn are generally not suitable for small vessels. Head and bow sectors get a lower wind figure (wind and sea on the nose). The IMO and cold settings are not changed.</p></Hint>
+    {#if undoTh}<span class="pp-note" data-g="comfort-done">{presetMsg} <button class="pp-btn pp-btn--ghost small" on:click={undoPreset}>Undo</button></span>{/if}
+</div>
 <div class="hs">
     <span class="tag alert">Alert</span>
     <input class="num" type="number" step="0.1" value={$thresholds.hsAlert ?? ''} on:change={e => setHs('hsAlert', e)} />
@@ -97,6 +104,25 @@
     import Hint from './base/Hint.svelte';
     import { defaultThresholds, SECTOR_LABEL, SECTORS, type Sector, type SectorLimits, type Thresholds } from '../lib/weather';
     import { thresholds, vessel } from '../state';
+    import { craftOf, type Craft } from '../lib/shipTypes';
+    import { comfortLimits } from '../lib/comfort';
+    const PRESETS: [Craft, string][] = [
+        ['ship', 'Ship (defaults)'],
+        ['sail', 'Sailing yacht'],
+        ['row', 'Rowing boat'],
+        ['motor', 'Motor yacht'],
+    ];
+    let undoTh: Thresholds | null = null;
+    let presetMsg = '';
+    function applyPreset(c: Craft, name: string) {
+        undoTh = $thresholds;
+        thresholds.set(comfortLimits(c, $thresholds));
+        presetMsg = `Limits set to the starting points for: ${name}.`;
+    }
+    function undoPreset() {
+        if (undoTh) thresholds.set(undoTh);
+        undoTh = null;
+    }
     import { defaultCold, ICING_CLASSES, ICING_RATE, type ColdLimits, type IcingClass } from '../lib/icing';
 
     $: cold = $thresholds.cold ?? defaultCold();
@@ -177,6 +203,14 @@
 </script>
 
 <style lang="less">
+    .lt-presets {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+        align-items: center;
+        margin: 4px 0 8px;
+        font-size: 12px;
+    }
     .cold {
         display: grid;
         grid-template-columns: 1fr 90px 160px;

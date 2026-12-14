@@ -427,6 +427,9 @@ export const panelDim = persisted<boolean>('panelDim', false);
  *  Night = near-black panel and windows, dim text, pictures dimmed, and the map darkened when nightMap is on. */
 export const nightMode = persisted<boolean>('nightMode', false);
 export const nightMap = persisted<boolean>('nightMap', true);
+/** Simplified view (owner, 2026-12-14): for vessels with no ECDIS (small ships, yachts, sailing and rowing boats): fewer
+ *  settings, no ECDIS route files, no RPM / fuel, own colours (theme.ts .pp-simple). See lib/simpleView.ts */
+export const simpleView = persisted<boolean>('simpleView', false);
 export type Palette = 'day' | 'dusk' | 'night';
 export function setPalette(p: Palette): void {
     nightMode.set(p === 'night');

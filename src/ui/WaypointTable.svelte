@@ -21,8 +21,8 @@
                 <th /><th>WP</th><th>Name</th><th>Lat</th><th>Lon</th><th title="Leg arriving at this waypoint">Leg</th><th>Crs</th><th>Dist</th>
                 <th title="Speed in calm water (kn) for the leg arriving here. Empty = default">SiCW</th>
                 <th title="Your allowance for weather/current (kn slower)">Allow.</th>
-                <th title="Grey = suggested from your RPM/speed table (⚙ Settings → Speed, RPM and fuel)">RPM</th><th title="Speed at 0 slip (kn). Empty = from RPM × pitch (⚙ Settings → Ship particulars)">0-slip</th>
-                <th title="(speed at 0 slip − speed through the water) ÷ speed at 0 slip, with the RPM you typed or the one from your table (grey)">Slip</th>
+                {#if !$simpleView}<th title="Grey = suggested from your RPM/speed table (⚙ Settings → Speed, RPM and fuel)">RPM</th><th title="Speed at 0 slip (kn). Empty = from RPM × pitch (⚙ Settings → Ship particulars)">0-slip</th>{/if}
+                {#if !$simpleView}<th title="(speed at 0 slip − speed through the water) ÷ speed at 0 slip, with the RPM you typed or the one from your table (grey)">Slip</th>{/if}
                 <th title="Speed over ground expected on this leg: speed in calm water − weather loss + current (average of the leg; from the forecast once fetched)">SOG exp.</th>
                 <th title="Speed over ground needed on this leg to keep the fixed time (ETA or 📌); empty = no fixed time ahead">SOG req.</th>
                 <th title="Planned ETA (with weather and current once the forecast is fetched). Click to fix a time; 📌 = fixed">ETA UTC</th><th title="Planned stop (drifting) at this waypoint">Delay h</th><th />
@@ -48,9 +48,9 @@
                     <td>{leg ? leg.distNm.toFixed(1) : ''}</td>
                     <td class="nowrap">{#if i > 0}<input class="num" type="number" step="0.1" placeholder={String($route.defaultSpeed)} value={w.speed ?? ''} title={leg?.targetSog != null ? 'Your planned speed. Before a fixed ETA the speeds keep these proportions, scaled to arrive on time' : ''} on:change={e => setNum(i, 'speed', e)} />{#if leg?.targetSog != null}<span class="scaled" title="Steady speed in calm water (one RPM for the leg) that keeps the fixed ETA; the speed over ground then rises and falls with the weather and current">→{($sim.legs[i - 1]?.sicw ?? leg.calmSpeed).toFixed(1)}</span>{/if}{/if}</td>
                     <td>{#if i > 0}<input class="num" type="number" step="0.1" value={w.allowance || ''} placeholder="0" on:change={e => setNum(i, 'allowance', e, 0)} />{/if}</td>
-                    <td>{#if i > 0}<input class="num" type="number" step="1" value={w.rpm ?? ''} placeholder={suggestRpm(leg?.calmSpeed)} on:change={e => setNum(i, 'rpm', e)} />{/if}</td>
+                    {#if !$simpleView}<td>{#if i > 0}<input class="num" type="number" step="1" value={w.rpm ?? ''} placeholder={suggestRpm(leg?.calmSpeed)} on:change={e => setNum(i, 'rpm', e)} />{/if}</td>
                     <td>{#if i > 0}<input class="num" type="number" step="0.1" value={w.engineSpeed ?? ''} placeholder={leg?.engineSpeed && w.engineSpeed == null ? leg.engineSpeed.toFixed(1) : ''} on:change={e => setNum(i, 'engineSpeed', e)} />{/if}</td>
-                    <td class="nowrap">{#if i > 0}{@const sl = slipOf(w, i)}{#if sl.pct != null}<span data-g="wp-slip">{sl.pct.toFixed(1)}%</span>{:else}<span class="why" title={sl.why}>{sl.short}</span>{/if}{/if}</td>
+                    <td class="nowrap">{#if i > 0}{@const sl = slipOf(w, i)}{#if sl.pct != null}<span data-g="wp-slip">{sl.pct.toFixed(1)}%</span>{:else}<span class="why" title={sl.why}>{sl.short}</span>{/if}{/if}</td>{/if}
                     <td class="nowrap" data-g="wp-sog">{#if i > 0 && $sim.legs[i - 1]}<b>{$sim.legs[i - 1].avgSog.toFixed(1)}</b>{/if}</td>
                     <td class="nowrap" data-g="wp-sog-req">{#if i > 0 && leg?.targetSog != null}{leg.targetSog.toFixed(1)}{/if}</td>
                     <td class="nowrap">
@@ -93,7 +93,7 @@
     import { fmtLat, fmtLon, parseCoord } from '../lib/format';
     import { logEvent } from '../lib/activityLog';
     import type { Waypoint } from '../lib/model';
-    import { deleteWaypoints, insertWaypoint, landUids, plan, route, selectWp, selectedUids, sim, updateRoute, vessel } from '../state';
+    import { deleteWaypoints, insertWaypoint, landUids, plan, route, selectWp, selectedUids, sim, simpleView, updateRoute, vessel } from '../state';
     import { fromTable, speedTableFor } from '../lib/speed';
     import { engineSpeedFromRpm } from '../lib/model';
     import DateTimeField from './DateTimeField.svelte';

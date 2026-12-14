@@ -16,7 +16,7 @@
         <button class="pp-btn g-btn--primary" title="Open a route file. On a computer you can also drag the file onto this panel." on:click={() => fileInput.click()}><Icon name="folder" size={15} /> Open route file…</button>
         <input bind:this={fileInput} type="file" data-g="route-file" accept={IMPORT_ACCEPT} style="display:none" on:change={onFile} />
         <select bind:value={exportFormat} title="File type to save">
-            {#each EXPORT_FORMATS as f}
+            {#each $simpleView ? EXPORT_FORMATS.filter(f => SIMPLE_FORMATS.includes(f.id)) : EXPORT_FORMATS as f}
                 <option value={f.id}>{f.label}</option>
             {/each}
         </select>
@@ -66,8 +66,8 @@
     </div>
     <div class="summary">
         <b>{$plan.totalNm.toFixed(1)} nm</b> · {fmtDuration($plan.totalHours)} steaming{#if $plan.totalDelayH}{` + ${fmtDuration($plan.totalDelayH)} stopped`}{/if}
-        {#if $sim.totalFuelT != null}· fuel <b>{$sim.totalFuelT.toFixed(1)} t</b>{/if}
-        {#if spd.sog != null}· SOG <b data-g="sum-sog">{spd.sog.toFixed(1)} kn</b> (average){#if spd.rpm}{' at '}<b data-g="sum-rpm">{spd.rpm} RPM</b>{:else}{' '}<span class="rt-why" title="Fill in Settings → Speed, RPM and fuel">(RPM: needs your speed table)</span>{/if}{/if}
+        {#if $sim.totalFuelT != null && !$simpleView}· fuel <b>{$sim.totalFuelT.toFixed(1)} t</b>{/if}
+        {#if spd.sog != null}· SOG <b data-g="sum-sog">{spd.sog.toFixed(1)} kn</b> (average){#if spd.rpm && !$simpleView}{' at '}<b data-g="sum-rpm">{spd.rpm} RPM</b>{:else if !$simpleView}{' '}<span class="rt-why" title="Fill in Settings → Speed, RPM and fuel">(RPM: needs your speed table)</span>{/if}{/if}
         {#if $plan.requiredSog != null}· average SOG needed <b>{$plan.requiredSog.toFixed(2)} kn</b>{/if}
         {#if $plan.eta != null}
             · ETA <b>{fmtTime($plan.eta)} UTC</b>
@@ -165,7 +165,8 @@
     import { fmtDuration, fmtLat, fmtLon, fmtTime } from '../lib/format';
     import { newRoute, type Route } from '../lib/model';
     import { bvsShipInfo } from '../lib/formats/bvs';
-    import { addMode, ensWx, etaRange, plan, route, selectedUids, sim, thresholds, updateRoute, vessel } from '../state';
+    import { addMode, ensWx, etaRange, plan, route, selectedUids, sim, simpleView, thresholds, updateRoute, vessel } from '../state';
+    import { SIMPLE_FORMATS } from '../lib/simpleView';
     import { etaRangeWhy, plusTime } from '../lib/etaRange';
     import { speedSummary } from '../lib/speed';
     $: spd = speedSummary($sim);
@@ -180,6 +181,8 @@
     const dispatch = createEventDispatcher<{ fit: void }>();
     let fileInput: HTMLInputElement;
     let exportFormat: ExportFormat = 'rtz';
+    // simplified view (owner, 2026-12-14): no ECDIS files, GPX first
+    $: if ($simpleView && !SIMPLE_FORMATS.includes(exportFormat)) exportFormat = 'gpx';
     let message = '';
     let isError = false;
     let fullTable = false;

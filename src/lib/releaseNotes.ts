@@ -1,6 +1,6 @@
 // What changed in each version, shown after an update ("What's new") and in the Info tab.
 // Newest first. Add an entry with every release.
-// Only the latest version is in the plugin (Windy's ~3 MB upload limit, 2026-12-01): 0.23.0 to 0.46.2 are the data file
+// Only the latest version is in the plugin (Windy's ~3 MB upload limit, 2026-12-01): 0.23.0 to 0.46.3 are the data file
 // data/help/release-history.json (downloaded when needed, windy/helpLoad.ts), 0.22.0 and older RELEASE-HISTORY.md.
 
 export interface ReleaseNote {
@@ -12,18 +12,21 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
     {
-        version: '0.46.3',
+        version: '0.47.0',
         date: '2026-12-14',
         notes: [
-            'Graphs: the encounter periods of SWH, Wind sea, Swell 1 and Swell 2 are together in one group of the list box, with an "All 4 on" button, on one axis, so you can see over the whole voyage where the waves meet the ship at a worrying period.',
-            'Graphs: red marks where there are warnings (the IMO warnings and your limits broken): a light red band on every graph, a red triangle on the time line for each warning time (point at it to read it) and the warning in red under the graphs. A red "Warnings" switch with the count sits in the graph window\'s bar.',
-            'The grey graph mark now reads "Currents forecast end".',
+            'Simplified view for small craft (the sail button in the header, or Settings → Map display): for vessels with no ECDIS (small ships, yachts, sailing and rowing boats). Sea-green colours and a band under the header; the ECDIS route files, the RPM / fuel table, the optimiser and the engine figures are left out. Full view brings everything back.',
+            'Boat types: Sailing yacht and Ocean rowing boat (Settings → Ship particulars). The boxes change with the type (a boat: LOA, waterline length, beam, one draft) and a small drawing of the type is shown.',
+            'Sailing yacht: the boat speed on each leg is worked out from the forecast wind and its angle (a generic yacht shape, or your own polar file), tacking upwind; optionally motoring when the wind is light.',
+            'Settings → Weather limits: starting points for a ship, sailing yacht, rowing boat or motor yacht in one click (with Undo).',
+            'Optimise → Departure times: the same route leaving at several times, with the arrival, the worst wind and waves and the hours over your limits; the best one marked, Use sets it.',
+            'The ⓘ explanations now come with the help files (downloaded once and kept), to keep the plugin within Windy\'s size limit.',
         ],
     },
 ];
 
 /** Newest version whose notes are in data/help/release-history.json (downloaded only when a user comes from before it) */
-export const NEWEST_IN_HISTORY = '0.46.2';
+export const NEWEST_IN_HISTORY = '0.46.3';
 
 /** -1 / 0 / 1 for semantic versions "a.b.c" */
 export function compareVersions(a: string, b: string): number {

@@ -5,6 +5,7 @@
         <span class="g-head__ver" title="Plugin version">v{config.version}</span>
         <span class="g-head__tools" on:click|stopPropagation>
             <button class="g-btn g-btn--s g-now" on:click={goToNow} title="Set the map and the plugin to the present time (computer clock, UTC) with the ship in the middle"><Icon name="clock" size={15} /> Now <span class="g-now__t">{fmtTime(clock).slice(7)} UTC</span></button>
+            <button class="g-ibtn" data-g="simple-btn" class:is-on={$simpleView} on:click={toggleSimple} title={$simpleView ? 'Simplified view (small craft, no ECDIS): click for the full view' : 'Full view: click for the simplified view (small craft, sailing and rowing boats, no ECDIS)'} aria-label="Simplified view" aria-pressed={$simpleView}><Icon name="sail" /></button>
             <button class="g-ibtn" data-g="palette-btn" class:is-on={$nightMode} on:click={nextPalette} title="Screen colours: {$nightMode ? 'Night' : $panelDim ? 'Dusk' : 'Day'} (click for {$nightMode ? 'Day' : $panelDim ? 'Night' : 'Dusk'})" aria-label="Screen colours"><Icon name={$nightMode || $panelDim ? 'moon' : 'sun'} /></button>
             <button class="g-ibtn" class:is-on={graphsShown} on:click={() => ($phone ? phoneGraphOpen.update(x => !x) : toggleGraphs())} title="Graph window (show / hide)" aria-label="Graph window" aria-pressed={graphsShown}><Icon name="chart" /></button>
             {#if newer}
@@ -19,6 +20,19 @@
         </span>
     </div>
     <div class="g-tagline">Made for seafarers, by a seafarer · {config.author} · <i>Every wave weighed</i></div>
+    {#if $simpleView}
+        <!-- simplified view (owner, 2026-12-14): plainly visible, with the way back -->
+        <div class="g-simplebar" data-g="simple-bar">
+            <Icon name="sail" size={16} /> <b>SIMPLIFIED VIEW</b> <span>small craft · no ECDIS</span>
+            <Hint title="Simplified view">
+                <p>For vessels with <b>no ECDIS</b>: small ships, yachts, sailing and rowing boats. The route, the weather and waves along it, currents, motion, drift, tides, port weather, compare and SAR are all here.</p>
+                <p>Left out: the RPM / fuel table and engine figures, the least-fuel optimiser, the safe speed and course plan (they need an RPM table), the ship's roll and pitch hull settings, and the ECDIS route files (RTZ and others). Route files: GPX, KML, NMEA, Excel, CSV, text.</p>
+                <p>Type your boat's speed through the water in Route → Waypoints (e.g. 2–3 kn for an ocean rowing boat). The IMO warnings and the roll / pitch estimate are made for ships: for a small boat treat them as a rough guide only.</p>
+                <p>Your settings are kept: the full view comes back as it was.</p>
+            </Hint>
+            <button class="g-btn g-btn--s" data-g="simple-off" on:click={toggleSimple}>Full view</button>
+        </div>
+    {/if}
     <div class="pp-warning g-aid">
         <Icon name="warn" size={14} /> <span>Planning aid only: not ECDIS, official charts or official weather routing.</span>
         <Hint title="Planning aid only">
@@ -45,7 +59,7 @@
     <!-- phones (owner's report, 2026-11-19): this bar stays at the top of the panel while it scrolls, so another section
          is always one press away; pressing a section (also the one already open) goes to its start -->
     <nav class="g-nav" class:g-nav--away={help} role="tablist" bind:this={navEl}>
-        {#each SECTIONS as t}
+        {#each sections as t}
             <button role="tab" class="g-nav__item" data-g="nav-{t.id}" class:is-on={tab === t.id && !help} aria-selected={tab === t.id && !help} on:click={() => navPress(t.id)} title={t.title}>
                 <Icon name={t.icon} size={19} /><span>{t.label}</span>
             </button>
@@ -56,7 +70,7 @@
         <!-- help shown in place of the section (0.23.3: no overlay, so Windy's own panel scrolling is untouched) -->
     {:else if tab === 'route'}
         <div class="g-seg" role="radiogroup" aria-label="Route views">
-            {#each ROUTE_SEGS as s}<button role="radio" class="g-seg__opt" class:is-on={routeSeg === s.id} aria-checked={routeSeg === s.id} on:click={() => setRouteSeg(s.id)}><Icon name={s.icon} size={15} />{s.label}</button>{/each}
+            {#each routeSegs as s}<button role="radio" class="g-seg__opt" class:is-on={routeSeg === s.id} aria-checked={routeSeg === s.id} on:click={() => setRouteSeg(s.id)}><Icon name={s.icon} size={15} />{s.label}</button>{/each}
         </div>
         {#if routeSeg === 'waypoints'}
             <RouteTab on:fit={fit} />
@@ -84,11 +98,13 @@
         </div>
         <SnapshotTab mode={motionSeg} />
     {:else if tab === 'optimise'}
-        <div class="g-seg" role="radiogroup" aria-label="Optimise views">
-            {#each OPT_SEGS as s}<button role="radio" class="g-seg__opt" class:is-on={optSeg === s.id} aria-checked={optSeg === s.id} on:click={() => setOptSeg(s.id)} title={s.title}><Icon name={s.icon} size={15} />{s.label}</button>{/each}
+        <div class="g-seg" class:g-seg--4={optSegs.length === 4} role="radiogroup" aria-label="Optimise views">
+            {#each optSegs as s}<button role="radio" class="g-seg__opt" class:is-on={optSeg === s.id} aria-checked={optSeg === s.id} on:click={() => setOptSeg(s.id)} title={s.title}><Icon name={s.icon} size={15} />{s.label}</button>{/each}
         </div>
         {#if optSeg === 'compare'}
             <CompareTab />
+        {:else if optSeg === 'departure'}
+            <DeparturePlanner />
         {:else}
             <OptimiseTab mode={optSeg} />
         {/if}
@@ -142,6 +158,7 @@
 <!-- the graph window, ship window, weather bar and the floating settings window live in the map part (MapWindows.svelte, started
      by MapKeeper) so they stay on screen when the panel is closed (owner, 2026-11-30) -->
 <script lang="ts">
+    import { loadHints } from './windy/helpLoad';
     import bcast from '@windy/broadcast';
     import store from '@windy/store';
     import { showPressureLines } from './windy/weatherJobs';
@@ -167,6 +184,7 @@
     import SnapshotTab from './ui/SnapshotTab.svelte';
     import SpeedTab from './ui/SpeedTab.svelte';
     import CompareTab from './ui/CompareTab.svelte';
+    import DeparturePlanner from './ui/DeparturePlanner.svelte';
     import DriftTab from './ui/DriftTab.svelte';
     import SarTab from './ui/SarTab.svelte';
     import InfoTab from './ui/InfoTab.svelte';
@@ -176,7 +194,7 @@
     import { otherCopy } from './logHooks';
     import { checkForUpdates, installedPending, reloadWindy, updateBusy, updateFromHeader, updateStatus, updates } from './windy/updates';
     import { compareVersions } from './lib/releaseNotes';
-    import { nightMode, panelDim, setPalette } from './state';
+    import { nightMode, panelDim, setPalette, simpleView } from './state';
     import { dragHasFiles, dropNote, takeDroppedFiles } from './ui/fileDrop';
 
     // Day → Dusk → Night → Day (owner, 2026-12-08: "add a dark mode also")
@@ -260,6 +278,7 @@
         { id: 'speed', label: 'Speed & course', icon: 'lifebuoy', title: 'Avoid bad weather by changing the speed, stopping, or altering course for a while' },
         { id: 'route', label: 'Change the track', icon: 'bolt', title: 'Route optimisation: least fuel within your limits' },
         { id: 'compare', label: 'Compare', icon: 'compare', title: 'Compare routes side by side' },
+        { id: 'departure', label: 'Departure times', icon: 'calendar', title: 'The same route leaving at several times: what each one meets' },
     ] as const;
     // Port weather and tides (owner, 2026-11-13) as views of the Weather section (windy/notes/ui-reimagine-2026-11.md)
     const WEATHER_SEGS = [
@@ -290,6 +309,16 @@
         { id: 'about', label: 'About', icon: 'info' },
     ] as const;
     let tab = 'route';
+    // simplified view (owner, 2026-12-14): no Speed & fuel (RPM table), Optimise shows Compare only
+    $: routeSegs = $simpleView ? ROUTE_SEGS.filter(x => x.id !== 'speed') : ROUTE_SEGS;
+    $: optSegs = $simpleView ? OPT_SEGS.filter(x => x.id === 'compare' || x.id === 'departure') : OPT_SEGS;
+    $: sections = $simpleView ? SECTIONS.map(x => (x.id === 'optimise' ? { ...x, label: 'Compare', icon: 'compare', title: 'Compare routes and departure times' } : x)) : SECTIONS;
+    $: if ($simpleView && routeSeg === 'speed') routeSeg = 'waypoints';
+    $: if ($simpleView && optSeg !== 'compare' && optSeg !== 'departure') optSeg = 'compare';
+    function toggleSimple() {
+        simpleView.update(v => !v);
+        logEvent('setting', `View: ${get(simpleView) ? 'simplified (small craft)' : 'full'}`);
+    }
     let routeSeg: (typeof ROUTE_SEGS)[number]['id'] = 'waypoints';
     let optSeg: (typeof OPT_SEGS)[number]['id'] = 'speed';
     let help = false;
@@ -415,6 +444,8 @@
             }
         };
         safe('Galenea tab', () => hideReopenTab());
+        // the ⓘ explanations come with the help files (scripts/hints.mjs): fetch them quietly so they are there later without internet
+        safe('explanations', () => setTimeout(() => loadHints().catch(() => {}), 6000));
         safe('Look', () => (uninstallTheme = installTheme()));
         safe('Phone screen', () => (stopSafeTop = watchSafeTop()));
         // the route, ships and charts on the map: their own part, which keeps running on a phone after Windy closes the panel

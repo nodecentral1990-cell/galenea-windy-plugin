@@ -60,6 +60,13 @@ export interface Route {
     source?: { format: string; fileName?: string; raw?: Record<string, unknown> };
 }
 
+/** A boat's polar: speed (kn) at each true wind angle (rows, ° off the bow) and true wind speed (columns, kn) */
+export interface Polar {
+    tws: number[];
+    twa: number[];
+    v: number[][];
+}
+
 export interface Vessel {
     name: string;
     /** Length between perpendiculars, m (IMO MSC.1/Circ.1228 uses LBP) */
@@ -81,6 +88,12 @@ export interface Vessel {
      *  blends the two tables by the present mean draft (Ship particulars) (owner, 2026-12-10) */
     speedTable2?: SpeedRow[];
     speedTable2Draft?: number | null;
+    /** Sailing yacht (owner, 2026-12-14): the boat's own polar (boat speed by true wind speed and angle); empty = generic shape */
+    sailPolar?: Polar | null;
+    sailPolarName?: string | null;
+    /** Sailing yacht: motor when the sails give less than this (kn), at motorKn; empty = never motor */
+    motorBelowKn?: number | null;
+    motorKn?: number | null;
     /** Block coefficient (for the weather speed-loss estimate) */
     cb?: number | null;
     condition?: 'laden' | 'ballast';

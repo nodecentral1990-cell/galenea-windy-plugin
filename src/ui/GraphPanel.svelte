@@ -47,7 +47,7 @@
             </div>
             {#each GROUPS as g}
                 <div class="gp__grp">{g}{#if g === TE_GROUP}<button class="gp__clear gp__all4" data-g="graph-te-all" on:click={() => setTeAll(openSlot ?? 0)}>{TE_IDS.every(id => st.slots[openSlot ?? 0].includes(id)) ? 'All 4 off' : 'All 4 on'}</button>{/if}</div>
-                {#each GRAPH_SERIES.filter(s => s.group === g) as s}
+                {#each GRAPH_SERIES.filter(s => s.group === g && !offSeries.includes(s.id)) as s}
                     <label class="gp__opt gp__sw">
                         <input type="checkbox" checked={st.slots[openSlot].includes(s.id)} on:change={() => toggleSeries(openSlot ?? 0, s.id)} /><span class="knob" />
                         <span>{s.label} <span class="gp__unit">{s.unit === '° roll/pitch' ? '°' : s.unit}</span></span>
@@ -128,7 +128,7 @@
                     <span><label class="gp__sw gp__sw--sm gp__marksw" title="Grey dashed lines where the ocean current forecast ends and where the weather forecast ends (climate after). Also in Settings → Map display → Windows and overlays." data-g="graph-marks"
                         ><input type="checkbox" checked={st.marks} on:change={e => setMarks(e.currentTarget.checked)} /><span class="knob" />Forecast-end marks</label
                     > <b>{readT === hoverT ? ($phone ? 'At your finger' : 'At pointer') : 'At map time'}: {fmtTime(readT)} UTC · {tPlus(readT)}</b> {#if st.warn && warnAt}<span class="gp__warntxt" data-g="graph-warn-at"> ⚠ {warnAt}</span>{/if} · yellow line = map time, green dashed = now{endMarks.length ? ', grey dashed = where a forecast ends' : ''}{st.warn && warnCount ? ', red = warnings' : ''} · {$phone ? 'touch a graph to read it and set the map time there' : 'click to set the map there'}</span>
-                    <span class="gp__muted">{runInfo ? `Weather: ${runInfo.air} · waves ${runInfo.waves} · fetched ${runInfo.fetched}${$phone ? '.' : ''}` : 'No forecast for this plan yet: Weather tab → Get forecast (ship values only).'}{omWaves ? ` Waves from the backup wave forecast (Météo-France marine model) where Windy's had none: ${omWaves} of ${rows.length} times (marked OM in the table).` : ''}{noWaves ? ` No wave data at ${noWaves} times (neither Windy nor the backup forecast): no roll / pitch there.` : ''}{noLoss ? ` ${noLoss}` : ''} {$phone ? 'Roll / pitch are estimates. Planning aid only.' : 'RPM, power, slip, fuel from your speed table; roll / pitch are estimates. Planning aid only.'}</span>
+                    <span class="gp__muted">{runInfo ? `Weather: ${runInfo.air} · waves ${runInfo.waves} · fetched ${runInfo.fetched}${$phone ? '.' : ''}` : 'No forecast for this plan yet: Weather tab → Get forecast (ship values only).'}{omWaves ? ` Waves from the backup wave forecast (Météo-France marine model) where Windy's had none: ${omWaves} of ${rows.length} times (marked OM in the table).` : ''}{noWaves ? ` No wave data at ${noWaves} times (neither Windy nor the backup forecast): no roll / pitch there.` : ''}{noLoss ? ` ${noLoss}` : ''} {$phone || $simpleView ? 'Roll / pitch are estimates. Planning aid only.' : 'RPM, power, slip, fuel from your speed table; roll / pitch are estimates. Planning aid only.'}</span>
                 </div>
             {/if}
         </div>
@@ -138,7 +138,8 @@
 
 <script lang="ts">
     import Icon from './base/Icon.svelte';
-    import { panelDim, phone } from '../state';
+    import { panelDim, phone, simpleView } from '../state';
+    import { SIMPLE_HIDDEN_SERIES } from '../lib/simpleView';
     import { phoneGraphOpen } from './graphState';
     import store from '@windy/store';
     import { onDestroy } from 'svelte';
@@ -151,6 +152,7 @@
     import { buildRows, forecastInfo, type WxRow } from '../lib/weather';
     import { motionAt } from '../lib/motionEstimate';
     import { lossInputs } from '../lib/speed';
+    import { craftOf } from '../lib/shipTypes';
     import { lossMethodOf } from '../lib/model';
     import { fmtTime, tPlus } from '../lib/format';
     import { climateTick, plan, planKey, route, thresholds, timelineTs, vessel, wxPlanKey, wxSeries, wxSweepValid } from '../state';
@@ -158,6 +160,8 @@
     import { logEvent } from '../lib/activityLog';
 
     const GROUPS = [...new Set(GRAPH_SERIES.map(s => s.group))];
+    // simplified view (owner, 2026-12-14): no engine figures
+    $: offSeries = $simpleView ? SIMPLE_HIDDEN_SERIES : [];
     // Series colours in fixed order (validated categorical palette for dark surfaces; red left out:
     // it is the warning colour)
     const COLORS = ['#3987e5', '#d95926', '#199e70', '#c98500', '#d55181', '#9085e9', '#008300'];
@@ -224,7 +228,7 @@
         logEvent('setting', `Graph forecast-end marks ${on ? 'on' : 'off'}`);
     }
     // the SOG has no weather slow-down when the ship's particulars are missing (owner, 2026-11-26)
-    $: noLoss = rows.length && lossMethodOf($route) === 'kwon' && !lossInputs($vessel) ? 'SOG has no weather slow-down: enter LBP, breadth and drafts in Settings → Ship particulars.' : '';
+    $: noLoss = rows.length && lossMethodOf($route) === 'kwon' && !lossInputs($vessel) && !['sail', 'row'].includes(craftOf($vessel)) ? 'SOG has no weather slow-down: enter LBP, breadth and drafts in Settings → Ship particulars.' : '';
     $: ctx = {
         vessel: $vessel,
         motion: (r: WxRow) => (r.wx && !r.stopped ? motionAt(r.wx, r.pos.course, r.speedKn, $vessel) : null),
@@ -248,7 +252,7 @@
     let graphs: Graph[] = [];
     $: graphs = st.slots
         .map((ids, slot) => {
-            const sorted = GRAPH_SERIES.filter(s => ids.includes(s.id));
+            const sorted = GRAPH_SERIES.filter(s => ids.includes(s.id) && !offSeries.includes(s.id));
             const hid = st.hidden[slot] ?? [];
             const items = sorted.map((s, k) => {
                 const vals = rows.map(r => s.get(r, ctx));
