@@ -1208,6 +1208,38 @@ async function go(page, name) {
     await page.locator('.gp [data-g="graph-marks"]').click();
     await page.waitForTimeout(200);
     await page.screenshot({ path: `${out}/22-graphs.png` });
+    // owner, 2026-12-14: red "Warnings" switch of its own in the bar (never in a list box), red marks where warnings are;
+    // the four encounter periods together ("All 4" in the list box)
+    {
+        const sw = page.locator('.gp__head [data-g="graph-warn"]');
+        const n = Number(await page.locator('[data-g="graph-warn-n"]').innerText().catch(() => '0'));
+        const marks = await page.locator('.gp [data-g="graph-warn-mark"]').count();
+        const bands = await page.locator('.gp rect.gp__warnband').count();
+        ok((await sw.count()) === 1 && (await page.locator('.gp__pop [data-g="graph-warn"]').count()) === 0 && (await sw.locator('input').isChecked()) && n > 0 && marks === n && bands > 0, `Warnings switch in the bar, on: ${n} warning times, ${marks} red marks on the time line, ${bands} red bands`);
+        await sw.click();
+        await page.waitForTimeout(200);
+        ok((await page.locator('.gp [data-g="graph-warn-mark"]').count()) === 0 && (await page.locator('.gp rect.gp__warnband').count()) === 0 && JSON.parse(await page.evaluate(() => localStorage.getItem('windy-plugin-passage-plan:graphs'))).warn === false, 'Warnings switched off: marks gone (and remembered)');
+        await sw.click();
+        await page.waitForTimeout(200);
+        await page.locator('.gp__pick').nth(2).click();
+        await page.locator('.gp__pop [data-g="graph-te-all"]').click();
+        await page.mouse.click(5, 5);
+        await page.waitForTimeout(300);
+        const g3b = await page.locator('.gp__legend').nth(2).innerText();
+        ok(['SWH encounter period', 'Wind sea encounter period', 'Swell 1 encounter period', 'Swell 2 encounter period'].every(k => g3b.includes(k.split(' (')[0])), 'All 4 encounter periods added to graph 3 in one click: ' + g3b.replace(/\s+/g, ' ').slice(0, 200));
+        const firstMark = page.locator('.gp [data-g="graph-warn-mark"]').first();
+        const mb = await firstMark.boundingBox();
+        const pb = await page.locator('.gp__plots').boundingBox();
+        await page.mouse.move(mb.x + mb.width / 2, pb.y + 30);
+        await page.waitForTimeout(150);
+        ok(/⚠/.test(await page.locator('[data-g="graph-warn-at"]').innerText().catch(() => '')), 'pointing at a warning time: the warning in words, in red, in the graph footer');
+        ok((await page.locator('.gp__endlbl').allInnerTexts()).every(t => !/Current forecast ends/.test(t)), 'end mark reads "Currents forecast end" (owner, 2026-12-14)');
+        await page.screenshot({ path: `${out}/22c-graphs-warnings.png` });
+        await page.locator('.gp__pick').nth(2).click();
+        await page.locator('.gp__pop [data-g="graph-te-all"]').click();
+        await page.mouse.click(5, 5);
+        await page.waitForTimeout(200);
+    }
     const h0 = (await page.locator('.gp').boundingBox()).height;
     const edge = await page.locator('.gp__edge--top').boundingBox();
     const ex = edge.x + edge.width * 0.7; // clear of the ship window

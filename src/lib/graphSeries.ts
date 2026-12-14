@@ -5,6 +5,7 @@ import type { Vessel } from './model';
 import { fromTable, speedTableFor } from './speed';
 import { encounterOf, seaDirOf, type WxRow } from './weather';
 import { sprayIcing } from './icing';
+import { PHENOMENON_LABEL } from './circ1228';
 
 export interface GraphCtx {
     vessel: Vessel;
@@ -33,6 +34,11 @@ const te = (r: WxRow, period: number | null | undefined, from: number | null | u
     return t == null || !isFinite(t) || t > 120 ? null : t;
 };
 const stw = (r: WxRow) => (r.sicw != null ? r.sicw - (r.lossKn ?? 0) : r.speedKn);
+
+/** The encounter periods of all four wave kinds together (owner, 2026-12-14: "wave encounter period for all 4 to be added in
+ *  the graph, this help me see the entire voyage where my concerns is"): one group, one axis (s), "All 4" in the list box */
+export const TE_GROUP = 'Encounter period (Te): SWH, Wind sea, Swell 1, Swell 2';
+export const TE_IDS = ['hsTe', 'seaTe', 'sw1Te', 'sw2Te'];
 
 export const GRAPH_SERIES: GraphSeries[] = [
     { id: 'sog', label: 'SOG', unit: 'kn', group: 'Ship', get: r => v(r.sog ?? r.speedKn) },
@@ -63,20 +69,20 @@ export const GRAPH_SERIES: GraphSeries[] = [
     { id: 'hs', label: 'SWH height', unit: 'm', group: 'SWH', get: r => v(r.wx?.hs) },
     { id: 'hsPer', label: 'SWH period', unit: 's', group: 'SWH', get: r => v(r.wx?.hsPeriod) },
     { id: 'hsDir', label: 'SWH direction (from)', unit: '°', group: 'SWH', dots: true, get: r => v(r.wx?.hsDir) },
-    { id: 'hsTe', label: 'SWH encounter period', unit: 's', group: 'SWH', get: r => te(r, r.wx?.hsPeriod, r.wx?.hsDir) },
     { id: 'power_w', label: 'Wave power', unit: 'kW/m', group: 'SWH', get: r => v(r.wx?.powerKw) },
     { id: 'seaHs', label: 'Wind sea height', unit: 'm', group: 'Wind sea (wind waves)', get: r => v(r.wx?.seaHs) },
     { id: 'seaPer', label: 'Wind sea period', unit: 's', group: 'Wind sea (wind waves)', get: r => (r.wx?.seaWindy ? v(r.wx.seaPeriod) : null) },
     { id: 'seaDir', label: 'Wind sea direction (from)', unit: '°', group: 'Wind sea (wind waves)', dots: true, get: r => (r.wx ? v(seaDirOf(r.wx)) : null) },
-    { id: 'seaTe', label: 'Wind sea encounter period', unit: 's', group: 'Wind sea (wind waves)', get: r => (r.wx?.seaWindy ? te(r, r.wx.seaPeriod, seaDirOf(r.wx)) : null) },
     { id: 'sw1', label: 'Swell 1 height', unit: 'm', group: 'Swell 1', get: r => v(r.wx?.sw1) },
     { id: 'sw1Per', label: 'Swell 1 period', unit: 's', group: 'Swell 1', get: r => v(r.wx?.sw1Period) },
     { id: 'sw1Dir', label: 'Swell 1 direction (from)', unit: '°', group: 'Swell 1', dots: true, get: r => v(r.wx?.sw1Dir) },
-    { id: 'sw1Te', label: 'Swell 1 encounter period', unit: 's', group: 'Swell 1', get: r => te(r, r.wx?.sw1Period, r.wx?.sw1Dir) },
     { id: 'sw2', label: 'Swell 2 height', unit: 'm', group: 'Swell 2', get: r => v(r.wx?.sw2) },
     { id: 'sw2Per', label: 'Swell 2 period', unit: 's', group: 'Swell 2', get: r => v(r.wx?.sw2Period) },
     { id: 'sw2Dir', label: 'Swell 2 direction (from)', unit: '°', group: 'Swell 2', dots: true, get: r => v(r.wx?.sw2Dir) },
-    { id: 'sw2Te', label: 'Swell 2 encounter period', unit: 's', group: 'Swell 2', get: r => te(r, r.wx?.sw2Period, r.wx?.sw2Dir) },
+    { id: 'hsTe', label: 'SWH encounter period', unit: 's', group: TE_GROUP, get: r => te(r, r.wx?.hsPeriod, r.wx?.hsDir) },
+    { id: 'seaTe', label: 'Wind sea encounter period', unit: 's', group: TE_GROUP, why: () => 'wind sea period not known yet (Weather → Get forecast, or Read sea)', get: r => (r.wx?.seaWindy ? te(r, r.wx.seaPeriod, seaDirOf(r.wx)) : null) },
+    { id: 'sw1Te', label: 'Swell 1 encounter period', unit: 's', group: TE_GROUP, get: r => te(r, r.wx?.sw1Period, r.wx?.sw1Dir) },
+    { id: 'sw2Te', label: 'Swell 2 encounter period', unit: 's', group: TE_GROUP, get: r => te(r, r.wx?.sw2Period, r.wx?.sw2Dir) },
     {
         id: 'curAlong',
         label: 'Current along the track (+ helping, − against)',
@@ -178,5 +184,35 @@ export function forecastEnds(rows: WxRow[]): { t: number; kind: 'current' | 'for
     const later = lastCur != null && moving.some(r => r.time > (lastCur as number) && (r.wx?.clim || r.wx?.currentKn == null));
     if (lastCur != null && later) out.push({ t: lastCur, kind: 'current' });
     if (climAt != null && climAt > rows[0].time) out.push({ t: climAt, kind: 'forecast' });
+    return out;
+}
+
+/**
+ * Warnings at each row of the voyage, in words, for the red marks on the graphs (owner, 2026-12-14: "can we have a markings
+ * on the graph where the warning are present"): the IMO MSC.1/Circ.1228 warnings (the chips in the weather table's Warnings
+ * column) and the user's limits broken (red cells). Alerts (amber) are not marked. Climate rows (C) never warn.
+ */
+export function rowWarnings(rows: WxRow[]): (string | null)[] {
+    return rows.map(r => {
+        if (!r.wx || r.wx.clim) return null;
+        const parts: string[] = [];
+        for (const h of r.resonance ?? []) {
+            const t = `${PHENOMENON_LABEL[h.phenomenon] ?? h.phenomenon} (${h.system})`;
+            if (!parts.includes(t)) parts.push(t);
+        }
+        for (const l of r.limits ?? []) if (l.level >= 2 && !parts.includes(l.detail)) parts.push(l.detail);
+        return parts.length ? parts.join('; ') : null;
+    });
+}
+
+/** Rows with warnings next to each other, as one stretch: indexes of the first and last row */
+export function warnRuns(warn: (string | null)[]): { k0: number; k1: number }[] {
+    const out: { k0: number; k1: number }[] = [];
+    warn.forEach((w, k) => {
+        if (!w) return;
+        const last = out[out.length - 1];
+        if (last && last.k1 === k - 1) last.k1 = k;
+        else out.push({ k0: k, k1: k });
+    });
     return out;
 }

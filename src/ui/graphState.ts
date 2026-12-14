@@ -20,6 +20,8 @@ export interface GraphState {
     off: boolean[];
     /** Dashed marks where the current forecast and the weather forecast end (owner, 2026-11-26: switch on / off) */
     marks: boolean;
+    /** Red marks where there are warnings (owner, 2026-12-14: its own red switch on the graph window, never in a list box) */
+    warn: boolean;
 }
 
 const KEY = 'windy-plugin-passage-plan:graphs';
@@ -34,6 +36,7 @@ export const defaultGraphState = (): GraphState => ({
     hidden: [[], [], []],
     off: [false, false, false],
     marks: true,
+    warn: true,
 });
 
 function load(): GraphState {
@@ -45,7 +48,7 @@ function load(): GraphState {
         const strs = (a: unknown) => (Array.isArray(a) ? a.filter((x: unknown) => typeof x === 'string') : []);
         const hidden = [0, 1, 2].map(i => strs(Array.isArray(s.hidden) ? s.hidden[i] : null));
         const off = [0, 1, 2].map(i => (Array.isArray(s.off) ? s.off[i] === true : false));
-        return { ...d, ...s, slots, hidden, off, marks: s.marks !== false };
+        return { ...d, ...s, slots, hidden, off, marks: s.marks !== false, warn: s.warn !== false };
     } catch {
         return d;
     }

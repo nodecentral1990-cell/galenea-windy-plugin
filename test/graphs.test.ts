@@ -56,3 +56,29 @@ test('graph: likely largest roll and pitch in 3 h beside the significant ones (o
     assert.equal(rm!.get({} as never, ctx), 11.5);
     assert.equal(pm!.get({} as never, ctx), 3.8);
 });
+
+// owner, 2026-12-14: all four encounter periods together, and red marks where there are warnings
+test('the four encounter periods sit in one group, on one axis', async () => {
+    const { GRAPH_SERIES, TE_GROUP, TE_IDS } = await import('../src/lib/graphSeries');
+    const te = GRAPH_SERIES.filter(s => s.group === TE_GROUP);
+    assert.deepEqual(te.map(s => s.id), TE_IDS);
+    assert.ok(te.every(s => s.unit === 's'));
+});
+
+test('warnings per row: IMO warnings and limits broken, not alerts, not climate; stretches joined', async () => {
+    const { rowWarnings, warnRuns } = await import('../src/lib/graphSeries');
+    const row = (extra: Record<string, unknown>) => ({ time: 0, wx: {}, resonance: [], limits: [], ...extra }) as never;
+    const w = rowWarnings([
+        row({ resonance: [{ phenomenon: 'parametric', system: 'Swell 1', detail: '' }] }),
+        row({ limits: [{ what: 'SWH', level: 2, detail: 'SWH 6.0 m over your limit' }] }),
+        row({ limits: [{ what: 'Wind', level: 1, detail: 'wind alert' }] }),
+        row({ wx: { clim: {} }, resonance: [{ phenomenon: 'synchronous', system: 'Swell 2', detail: '' }] }),
+        row({ resonance: [{ phenomenon: 'highWaves', system: 'SWH', detail: '' }] }),
+    ]);
+    assert.equal(w[0], 'Parametric rolling (Swell 1)');
+    assert.equal(w[1], 'SWH 6.0 m over your limit');
+    assert.equal(w[2], null);
+    assert.equal(w[3], null);
+    assert.equal(w[4], 'Successive high waves (SWH)');
+    assert.deepEqual(warnRuns(w), [{ k0: 0, k1: 1 }, { k0: 4, k1: 4 }]);
+});

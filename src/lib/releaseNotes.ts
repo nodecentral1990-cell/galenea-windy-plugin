@@ -1,6 +1,6 @@
 // What changed in each version, shown after an update ("What's new") and in the Info tab.
 // Newest first. Add an entry with every release.
-// Only the latest version is in the plugin (Windy's ~3 MB upload limit, 2026-12-01): 0.23.0 to 0.46.1 are the data file
+// Only the latest version is in the plugin (Windy's ~3 MB upload limit, 2026-12-01): 0.23.0 to 0.46.2 are the data file
 // data/help/release-history.json (downloaded when needed, windy/helpLoad.ts), 0.22.0 and older RELEASE-HISTORY.md.
 
 export interface ReleaseNote {
@@ -12,18 +12,18 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
     {
-        version: '0.46.2',
-        date: '2026-12-11',
+        version: '0.46.3',
+        date: '2026-12-14',
         notes: [
-            'Weather table and Compare table: the two header rows now stay together at the top while you scroll, so the rows no longer show through under the headings (full-size table too).',
-            'Every window (full-size tables, map keys, settings window, ship window, graph window) can be resized from any edge and any corner; each corner has a small handle.',
-            'Motion → At the map time: "Show the ship info window on the map" switch (the same one as Settings → Map display).',
+            'Graphs: the encounter periods of SWH, Wind sea, Swell 1 and Swell 2 are together in one group of the list box, with an "All 4 on" button, on one axis, so you can see over the whole voyage where the waves meet the ship at a worrying period.',
+            'Graphs: red marks where there are warnings (the IMO warnings and your limits broken): a light red band on every graph, a red triangle on the time line for each warning time (point at it to read it) and the warning in red under the graphs. A red "Warnings" switch with the count sits in the graph window\'s bar.',
+            'The grey graph mark now reads "Currents forecast end".',
         ],
     },
 ];
 
 /** Newest version whose notes are in data/help/release-history.json (downloaded only when a user comes from before it) */
-export const NEWEST_IN_HISTORY = '0.46.1';
+export const NEWEST_IN_HISTORY = '0.46.2';
 
 /** -1 / 0 / 1 for semantic versions "a.b.c" */
 export function compareVersions(a: string, b: string): number {

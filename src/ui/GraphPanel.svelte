@@ -25,6 +25,10 @@
                 </button>
             </div>
         {/each}
+        <!-- its own red switch, never inside a list box (owner, 2026-12-14) -->
+        <label class="gp__sw gp__warnsw" class:is-on={st.warn} data-g="graph-warn" title="Red marks on the graphs where there are warnings: the IMO checks (parametric or synchronous rolling, successive high waves, surf-riding / broaching) and your limits broken. Point at a mark to read it."
+            ><input type="checkbox" checked={st.warn} on:change={e => setWarn(e.currentTarget.checked)} /><span class="knob" />Warnings{#if st.warn && rows.length} <b data-g="graph-warn-n">{warnCount}</b>{/if}</label
+        >
         <span class="gp__sp" />
         <button class="gp__btn gp__now" on:click|stopPropagation={goToNow} title="Set the map and the plugin to the present time (computer clock, UTC) with the ship in the middle"><Icon name="clock" size={13} /> Now</button>
         {#if !$phone}
@@ -42,7 +46,7 @@
                 {#if $phone}<button class="gp__clear gp__done" on:click={() => (openSlot = null)}>Done</button>{/if}
             </div>
             {#each GROUPS as g}
-                <div class="gp__grp">{g}</div>
+                <div class="gp__grp">{g}{#if g === TE_GROUP}<button class="gp__clear gp__all4" data-g="graph-te-all" on:click={() => setTeAll(openSlot ?? 0)}>{TE_IDS.every(id => st.slots[openSlot ?? 0].includes(id)) ? 'All 4 off' : 'All 4 on'}</button>{/if}</div>
                 {#each GRAPH_SERIES.filter(s => s.group === g) as s}
                     <label class="gp__opt gp__sw">
                         <input type="checkbox" checked={st.slots[openSlot].includes(s.id)} on:change={() => toggleSeries(openSlot ?? 0, s.id)} /><span class="knob" />
@@ -88,6 +92,13 @@
                                 {/each}
                                 <text x={plotW - 4} y={TOP - 3} class="gp__ax gp__unitlbl" text-anchor="end">{unitName(g.plan.right)}</text>
                             {/if}
+                            {#if st.warn}
+                                {#each warnBands as b}
+                                    <rect x={b.x0} y={TOP} width={b.x1 - b.x0} height={graphH - TOP} class="gp__warnband"><title>{b.title}</title></rect>
+                                    <line x1={b.x0} x2={b.x0} y1={TOP} y2={graphH} class="gp__warnline" />
+                                    {#if b.x1 - b.x0 > 2}<line x1={b.x1} x2={b.x1} y1={TOP} y2={graphH} class="gp__warnline" />{/if}
+                                {/each}
+                            {/if}
                             {#each g.items.filter(x => !x.hidden) as it}
                                 {#if it.s.dots}
                                     {#each it.vals as val, k}{#if val != null}<circle cx={xOf(times[k])} cy={yOf(val, g.plan.ranges[it.s.unit])} r="3" fill={it.color} class="gp__dot" />{/if}{/each}
@@ -104,16 +115,19 @@
                             {#if hoverT != null}<line x1={xOf(hoverT)} x2={xOf(hoverT)} y1={TOP} y2={graphH} class="gp__hover" />{/if}
                         </svg>
                     {/each}
-                    <svg width={plotW} height={XAXIS_H} class="gp__svg">
+                    <svg width={plotW} height={axisH} class="gp__svg">
+                        {#if st.warn && warnCount}
+                            {#each warnIdx as k}<path d="M{xOf(times[k]).toFixed(1)},1 l4,7 l-8,0 z" class="gp__warnmark" data-g="graph-warn-mark"><title>{fmtTime(times[k])} UTC: {warn[k]}</title></path>{/each}
+                        {/if}
                         {#each xTicks as t}
-                            <text x={xOf(t)} y={12} class="gp__ax" text-anchor="middle">{tickLabel(t)}</text>
+                            <text x={xOf(t)} y={axisH - 4} class="gp__ax" text-anchor="middle">{tickLabel(t)}</text>
                         {/each}
                     </svg>
                 </div>
                 <div class="gp__foot" bind:clientHeight={footSeen}>
                     <span><label class="gp__sw gp__sw--sm gp__marksw" title="Grey dashed lines where the ocean current forecast ends and where the weather forecast ends (climate after). Also in Settings → Map display → Windows and overlays." data-g="graph-marks"
                         ><input type="checkbox" checked={st.marks} on:change={e => setMarks(e.currentTarget.checked)} /><span class="knob" />Forecast-end marks</label
-                    > <b>{readT === hoverT ? ($phone ? 'At your finger' : 'At pointer') : 'At map time'}: {fmtTime(readT)} UTC · {tPlus(readT)}</b> · yellow line = map time, green dashed = now{endMarks.length ? ', grey dashed = where a forecast ends' : ''} · {$phone ? 'touch a graph to read it and set the map time there' : 'click to set the map there'}</span>
+                    > <b>{readT === hoverT ? ($phone ? 'At your finger' : 'At pointer') : 'At map time'}: {fmtTime(readT)} UTC · {tPlus(readT)}</b> {#if st.warn && warnAt}<span class="gp__warntxt" data-g="graph-warn-at"> ⚠ {warnAt}</span>{/if} · yellow line = map time, green dashed = now{endMarks.length ? ', grey dashed = where a forecast ends' : ''}{st.warn && warnCount ? ', red = warnings' : ''} · {$phone ? 'touch a graph to read it and set the map time there' : 'click to set the map there'}</span>
                     <span class="gp__muted">{runInfo ? `Weather: ${runInfo.air} · waves ${runInfo.waves} · fetched ${runInfo.fetched}${$phone ? '.' : ''}` : 'No forecast for this plan yet: Weather tab → Get forecast (ship values only).'}{omWaves ? ` Waves from the backup wave forecast (Météo-France marine model) where Windy's had none: ${omWaves} of ${rows.length} times (marked OM in the table).` : ''}{noWaves ? ` No wave data at ${noWaves} times (neither Windy nor the backup forecast): no roll / pitch there.` : ''}{noLoss ? ` ${noLoss}` : ''} {$phone ? 'Roll / pitch are estimates. Planning aid only.' : 'RPM, power, slip, fuel from your speed table; roll / pitch are estimates. Planning aid only.'}</span>
                 </div>
             {/if}
@@ -133,7 +147,7 @@
     import { onResetAll } from './floatWin';
     import { updateSafeTop } from './phoneSafe';
     updateSafeTop();
-    import { axisPlan, forecastEnds, GRAPH_SERIES, knotTicks, niceTicks, seriesById, type GraphCtx, type GraphSeries } from '../lib/graphSeries';
+    import { axisPlan, forecastEnds, GRAPH_SERIES, knotTicks, niceTicks, rowWarnings, seriesById, TE_GROUP, TE_IDS, warnRuns, type GraphCtx, type GraphSeries } from '../lib/graphSeries';
     import { buildRows, forecastInfo, type WxRow } from '../lib/weather';
     import { motionAt } from '../lib/motionEstimate';
     import { lossInputs } from '../lib/speed';
@@ -182,7 +196,29 @@
     $: noWaves = rows.filter(r => r.wx && !r.stopped && !r.wx.clim && r.wx.hs == null && r.wx.sw1 == null).length;
     // where the ocean current forecast and the weather forecast end (owner, 2026-11-26: idefix37's SOG went flat after a
     // few days because the current forecast ends at about 8-10 days; switch on / off)
-    $: endMarks = st.marks ? forecastEnds(rows).map(m => ({ x: xOf(m.t), label: m.kind === 'current' ? `Current forecast ends ${fmtTime(m.t)}` : 'Forecast ends: climate (C) after' })) : [];
+    $: endMarks = st.marks ? forecastEnds(rows).map(m => ({ x: xOf(m.t), label: m.kind === 'current' ? `Currents forecast end ${fmtTime(m.t)}` : 'Forecast ends: climate (C) after' })) : [];
+    // red marks where there are warnings (owner, 2026-12-14: IMO warnings and limits broken; its own switch)
+    $: warn = rowWarnings(rows);
+    $: warnIdx = warn.map((w, k) => (w ? k : -1)).filter(k => k >= 0);
+    $: warnCount = warnIdx.length;
+    $: halfStep = times.length > 1 ? (times[1] - times[0]) / 2 : 0;
+    $: warnBands = warnRuns(warn).map(r => {
+        const x0 = Math.max(ML, xOf(times[r.k0] - halfStep));
+        const x1 = Math.min(plotW - MR, xOf(times[r.k1] + halfStep));
+        const texts = [...new Set(warn.slice(r.k0, r.k1 + 1).flatMap(w => (w ? w.split('; ') : [])))];
+        return { x0, x1: Math.max(x1, x0 + 2), title: `${fmtTime(times[r.k0])}${r.k1 > r.k0 ? ` – ${fmtTime(times[r.k1])}` : ''} UTC: ${texts.join('; ')}` };
+    });
+    $: warnAt = (() => {
+        if (!times.length) return null;
+        let k = 0;
+        for (let i = 1; i < times.length; i++) if (Math.abs(times[i] - readT) < Math.abs(times[k] - readT)) k = i;
+        return warn[k];
+    })();
+    $: axisH = XAXIS_H + (st.warn && warnCount ? 9 : 0);
+    function setWarn(on: boolean) {
+        graphState.update(s => ({ ...s, warn: on }));
+        logEvent('setting', `Graph warning marks ${on ? 'on' : 'off'}`);
+    }
     function setMarks(on: boolean) {
         graphState.update(s => ({ ...s, marks: on }));
         logEvent('setting', `Graph forecast-end marks ${on ? 'on' : 'off'}`);
@@ -231,7 +267,7 @@
 
     // ---- geometry ---------------------------------------------------------------------------------
     $: plotW = Math.max(200, bodyW);
-    $: graphH = graphs.length ? Math.max(40, Math.floor((bodyH - XAXIS_H - footH - 6) / graphs.length) - legendH) : 60;
+    $: graphH = graphs.length ? Math.max(40, Math.floor((bodyH - axisH - footH - 6) / graphs.length) - legendH) : 60;
     $: t0 = times[0] ?? 0;
     $: t1 = times[times.length - 1] ?? 1;
     $: xOf = (t: number) => ML + ((t - t0) / Math.max(1, t1 - t0)) * (plotW - ML - MR);
@@ -334,6 +370,11 @@
     }
     function toggleHidden(i: number, id: string) {
         graphState.update(s => ({ ...s, hidden: s.hidden.map((x, k) => (k === i ? (x.includes(id) ? x.filter(y => y !== id) : [...x, id]) : x)) }));
+    }
+    /** the four encounter periods in one go (owner, 2026-12-14) */
+    function setTeAll(i: number) {
+        const cur = st.slots[i];
+        setSlot(i, TE_IDS.every(id => cur.includes(id)) ? cur.filter(x => !TE_IDS.includes(x)) : [...cur, ...TE_IDS.filter(id => !cur.includes(id))]);
     }
     function toggleSeries(i: number, id: string) {
         const cur = st.slots[i];
@@ -748,6 +789,41 @@
         stroke: #ffd400;
         stroke-width: 1.5;
     }
+    .gp__warnsw {
+        color: #ff6b6b;
+        font-weight: 600;
+        white-space: nowrap;
+        input:checked + .knob {
+            background: #d63031;
+        }
+        b {
+            color: #fff;
+            background: #d63031;
+            border-radius: 7px;
+            padding: 0 5px;
+            font-size: 10px;
+        }
+    }
+    .gp__warnband {
+        fill: rgba(230, 50, 50, 0.13);
+    }
+    .gp__warnline {
+        stroke: #ff4d4d;
+        stroke-width: 1.2;
+        stroke-dasharray: 2 3;
+        pointer-events: none;
+    }
+    .gp__warnmark {
+        fill: #ff4d4d;
+    }
+    .gp__warntxt {
+        color: #ff6b6b;
+        font-weight: 600;
+    }
+    .gp__all4 {
+        margin-left: 8px;
+        font-weight: normal;
+    }
     .gp__endline {
         stroke: #b8c2cc;
         stroke-width: 1.2;
@@ -875,6 +951,9 @@
         }
         .gp__marksw {
             min-height: 38px;
+        }
+        .gp__warnsw {
+            min-height: 40px;
         }
         /* switches: the whole label is the touch target */
         .gp__lb > .gp__sw {
