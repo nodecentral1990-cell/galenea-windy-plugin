@@ -56,7 +56,7 @@ async function go(page, name) {
     const seaDir = path.join(__dirname, '..', 'data', 'seaareas');
     const dataDir = path.join(__dirname, '..', 'data');
     const seaHits = [];
-    await page.route(/raw\.githubusercontent\.com\/.*\/data\/(seaareas|climate|seanet|geo|help)\//, route => {
+    await page.route(/raw\.githubusercontent\.com\/.*\/data\/(seaareas|climate|seanet|geo|help|i18n)\//, route => {
         const rel = route.request().url().split('/data/seaareas/')[1] ?? '';
         if (rel) seaHits.push(rel);
         const f = path.join(dataDir, route.request().url().split('/data/')[1]);
@@ -1260,6 +1260,21 @@ async function go(page, name) {
         await page.waitForTimeout(300);
         ok(!(await page.evaluate(() => document.documentElement.classList.contains('pp-simple'))) && (await page.locator('[data-g="simple-bar"]').count()) === 0 && /Optimise/.test(await page.locator('nav.g-nav').innerText()), 'Full view button: back to the full view as it was');
         await go(page, 'Route');
+        // screen languages (owner, 2026-12-17): a draft only when picked; Chinese file downloaded; back to English
+        {
+            const md = await settings('Map display');
+            const sel = page.locator('[data-g="set-lang"] select');
+            await sel.selectOption('zh-Hans');
+            await page.waitForTimeout(800);
+            const navTxt = await page.locator('.g-nav').innerText();
+            ok(/航线/.test(navTxt) && /天气/.test(navTxt) && (await page.locator('[data-g="lang-draft"]').count()) === 1, 'Chinese (draft) picked: section names in Chinese, draft warning shown (' + navTxt.replace(/\s+/g, ' ').slice(0, 60) + ')');
+            const aid = await page.locator('.g-aid').innerText();
+            ok(/ECDIS/.test(aid) && !/Planning aid only/.test(aid), 'planning-aid warning translated, ECDIS kept: ' + aid.slice(0, 50));
+            await page.screenshot({ path: `${out}/54-language-zh.png` });
+            await sel.selectOption('auto');
+            await page.waitForTimeout(300);
+            ok((await page.locator('.g-nav').innerText()).includes('Route') && (await page.locator('[data-g="lang-draft"]').count()) === 0, 'Automatic: back to English (drafts are never chosen by themselves)');
+        }
         // owner, 2026-12-14: boat types with their own settings and drawing, sailing speed from the wind, comfort limits,
         // departure times compared
         {

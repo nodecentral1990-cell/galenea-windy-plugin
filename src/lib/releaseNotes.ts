@@ -1,6 +1,6 @@
 // What changed in each version, shown after an update ("What's new") and in the Info tab.
 // Newest first. Add an entry with every release.
-// Only the latest version is in the plugin (Windy's ~3 MB upload limit, 2026-12-01): 0.23.0 to 0.46.3 are the data file
+// Only the latest version is in the plugin (Windy's ~3 MB upload limit, 2026-12-01): 0.23.0 to 0.47.0 are the data file
 // data/help/release-history.json (downloaded when needed, windy/helpLoad.ts), 0.22.0 and older RELEASE-HISTORY.md.
 
 export interface ReleaseNote {
@@ -12,21 +12,17 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
     {
-        version: '0.47.0',
-        date: '2026-12-14',
+        version: '0.48.0',
+        date: '2026-12-18',
         notes: [
-            'Simplified view for small craft (the sail button in the header, or Settings → Map display): for vessels with no ECDIS (small ships, yachts, sailing and rowing boats). Sea-green colours and a band under the header; the ECDIS route files, the RPM / fuel table, the optimiser and the engine figures are left out. Full view brings everything back.',
-            'Boat types: Sailing yacht and Ocean rowing boat (Settings → Ship particulars). The boxes change with the type (a boat: LOA, waterline length, beam, one draft) and a small drawing of the type is shown.',
-            'Sailing yacht: the boat speed on each leg is worked out from the forecast wind and its angle (a generic yacht shape, or your own polar file), tacking upwind; optionally motoring when the wind is light.',
-            'Settings → Weather limits: starting points for a ship, sailing yacht, rowing boat or motor yacht in one click (with Undo).',
-            'Optimise → Departure times: the same route leaving at several times, with the arrival, the worst wind and waves and the hours over your limits; the best one marked, Use sets it.',
-            'The ⓘ explanations now come with the help files (downloaded once and kept), to keep the plugin within Windy\'s size limit.',
+            'Screen language (Settings → Map display → Screen language): Greek, Chinese (simplified), Russian, Spanish and French, as drafts not yet checked by a native seafarer. So far the section names, view buttons, safety line, Help and the Settings headings change; the rest of the screens stay in English for now. The English text is the one that counts.',
+            'Only the language you pick is downloaded (once, then kept), so the plugin stays within Windy\'s size limit. "Automatic" stays in English until a translation has been checked.',
         ],
     },
 ];
 
 /** Newest version whose notes are in data/help/release-history.json (downloaded only when a user comes from before it) */
-export const NEWEST_IN_HISTORY = '0.46.3';
+export const NEWEST_IN_HISTORY = '0.47.0';
 
 /** -1 / 0 / 1 for semantic versions "a.b.c" */
 export function compareVersions(a: string, b: string): number {

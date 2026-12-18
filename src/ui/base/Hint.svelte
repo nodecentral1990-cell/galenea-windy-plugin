@@ -14,7 +14,7 @@
 {#if open}
     <div class="g-pop" role="dialog" aria-label={title} use:portal style="left:{x}px;top:{y}px;width:{w}px" on:click|stopPropagation on:keydown={onKey}>
         <div class="g-pop__head">
-            <span class="g-pop__title">{title}</span>
+            <span class="g-pop__title">{$_(title)}</span>
             <button type="button" class="g-pop__x" aria-label="Close" on:click={close}>✕</button>
         </div>
         {#if hk}<div class="g-pop__body" use:fill={hk}><p class="g-hint__wait">Loading the explanation…</p></div>{:else}<div class="g-pop__body"><slot /></div>{/if}
@@ -31,6 +31,7 @@
     import Icon from './Icon.svelte';
     import { logEvent } from '../../lib/activityLog';
     import { loadHints, safeGuide } from '../../windy/helpLoad';
+    import { _ } from '../../lib/i18n';
 
     // the text of a moved explanation, put in through the help files' whitelist of tags
     function fill(node: HTMLElement, key: string) {

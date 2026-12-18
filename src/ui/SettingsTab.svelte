@@ -7,7 +7,7 @@
 </div>
 <div class="st-index" aria-label="Settings groups">
     {#each shown as sec}
-        <button class="st-chip" class:is-on={$openSections.includes(sec.id)} on:click={() => jump(sec.id)} title={sec.hint}><Icon name={sec.icon} size={14} />{sec.short}</button>
+        <button class="st-chip" class:is-on={$openSections.includes(sec.id)} on:click={() => jump(sec.id)} title={$_(sec.hint)}><Icon name={sec.icon} size={14} />{$_(sec.short)}</button>
     {/each}
     <button class="st-chip st-chip--ghost" on:click={closeAll} title="Close all groups">Close all</button>
     <Hint title="Settings"><p><b>Every setting is here</b>, in folding groups. A gear beside a function shows the same setting there, so you rarely need to come here.</p><p>Settings are saved in this browser on this computer; "Save ship profile" (Ship particulars) writes a file you can take to another computer.</p></Hint>
@@ -16,7 +16,7 @@
 
 {#each shown as sec (sec.id)}
     <details id="st-{sec.id}" open={!!query || $openSections.includes(sec.id)} on:toggle={e => toggle(sec.id, e)}>
-        <summary><Icon name={sec.icon} size={16} /><span class="st-title">{sec.title}</span><span class="hint">{sec.hint}</span><span class="st-chev"><Icon name="chevronDown" size={16} /></span></summary>
+        <summary><Icon name={sec.icon} size={16} /><span class="st-title">{$_(sec.title)}</span><span class="hint">{$_(sec.hint)}</span><span class="st-chev"><Icon name="chevronDown" size={16} /></span></summary>
         <div class="body">
             {#if sec.usedIn.length}
                 {@const used = sec.usedIn.filter(u => !$simpleView || !((u.tab === 'route' && u.seg === 'speed') || (u.tab === 'optimise' && u.seg !== 'compare')))}
@@ -28,6 +28,7 @@
 {/each}
 
 <script lang="ts">
+    import { _ } from '../lib/i18n';
     import { onMount, tick } from 'svelte';
     import Hint from './base/Hint.svelte';
     import Icon from './base/Icon.svelte';

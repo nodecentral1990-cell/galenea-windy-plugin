@@ -496,3 +496,7 @@ export const etaRange = derived(
     },
     null as EtaRange | null,
 );
+
+/** Screen language (owner, 2026-12-17: "start wiring in the languages"): 'auto' = Windy's language when that translation has been
+ *  checked by a native seafarer, else English; or a language code picked in Settings → Map display (src/lib/i18n.ts) */
+export const langPref = persisted<string>('lang', 'auto');

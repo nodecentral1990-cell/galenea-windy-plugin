@@ -36,6 +36,17 @@
         <option value="night">Night (dark)</option>
     </select>
 </label>
+<!-- screen language (owner, 2026-12-17: "start wiring in the languages"); drafts only when picked here (src/lib/i18n.ts) -->
+<label class="check" data-g="set-lang" title="Language of the Passagewise screens. Automatic = Windy's language once that translation has been checked by a native seafarer, else English. The activity log, PDFs and route files stay in English.">
+    {$_('Screen language')}
+    <select bind:value={$langPref}>
+        <option value="auto">{$_('Automatic (English until your language is checked)')}</option>
+        {#each LANGS as l}<option value={l.code}>{l.name}{l.status === 'draft' ? ' (draft)' : ''}</option>{/each}
+    </select>
+</label>
+{#if LANGS.find(l => l.code === $langPref)?.status === 'draft'}
+    <p class="pp-note g-hl" data-g="lang-draft">⚠ {LANGS.find(l => l.code === $langPref)?.name}: draft translation, not yet checked by a native seafarer. Some screens are still in English. If a warning or limit reads oddly, switch to English: the English text is the one that counts.{#if $lang !== $langPref} <b>Not loaded (no internet?): English shown.</b>{/if}</p>
+{/if}
 {#if $nightMode}
     <label class="check" title="At night, also darken Windy's map (and the route and ships on it) while Passagewise is open">
         <input type="checkbox" data-g="night-map" bind:checked={$nightMap} />
@@ -132,7 +143,8 @@
     import { reopenWindows, resetAllWindows } from './floatWin';
     import { graphState } from './graphState';
     import { logEvent } from '../lib/activityLog';
-    import { simpleView, cursorBar, glyphStyle, rangeRings, flagColors, followShip, nightMap, nightMode, panelDim, reopenTab, setPalette, route, shipStepH, shipStyle, shipWeather, showIsobars, showShipBox, updateRoute } from '../state';
+    import { _, LANGS, lang } from '../lib/i18n';
+    import { langPref, simpleView, cursorBar, glyphStyle, rangeRings, flagColors, followShip, nightMap, nightMode, panelDim, reopenTab, setPalette, route, shipStepH, shipStyle, shipWeather, showIsobars, showShipBox, updateRoute } from '../state';
 
     function showAll() {
         reopenWindows();

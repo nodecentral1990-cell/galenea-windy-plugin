@@ -1,6 +1,7 @@
 // Starts and stops the map part (src/MapKeeper.svelte): one copy only, kept in a hidden box of its own outside the panel,
 // so it lives on when Windy closes the panel on a phone (owner's report, 2026-11-26).
 
+import { startLanguage } from './langLoad';
 import MapKeeper from '../MapKeeper.svelte';
 import MapWindows from '../MapWindows.svelte';
 
@@ -13,6 +14,11 @@ let winHost: HTMLElement | null = null;
 /** Start the map part (nothing happens when it is already running) */
 export function startMapKeeper(): void {
     if (inst) return;
+    try {
+        startLanguage();
+    } catch {
+        /* English stays */
+    }
     try {
         host = document.createElement('div');
         host.className = 'pp-mapkeeper';

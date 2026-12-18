@@ -4,7 +4,7 @@
         <span class="g-head__name">{shortName}</span>
         <span class="g-head__ver" title="Plugin version">v{config.version}</span>
         <span class="g-head__tools" on:click|stopPropagation>
-            <button class="g-btn g-btn--s g-now" on:click={goToNow} title="Set the map and the plugin to the present time (computer clock, UTC) with the ship in the middle"><Icon name="clock" size={15} /> Now <span class="g-now__t">{fmtTime(clock).slice(7)} UTC</span></button>
+            <button class="g-btn g-btn--s g-now" on:click={goToNow} title="Set the map and the plugin to the present time (computer clock, UTC) with the ship in the middle"><Icon name="clock" size={15} /> {$_('Now')} <span class="g-now__t">{fmtTime(clock).slice(7)} UTC</span></button>
             <button class="g-ibtn" data-g="simple-btn" class:is-on={$simpleView} on:click={toggleSimple} title={$simpleView ? 'Simplified view (small craft, no ECDIS): click for the full view' : 'Full view: click for the simplified view (small craft, sailing and rowing boats, no ECDIS)'} aria-label="Simplified view" aria-pressed={$simpleView}><Icon name="sail" /></button>
             <button class="g-ibtn" data-g="palette-btn" class:is-on={$nightMode} on:click={nextPalette} title="Screen colours: {$nightMode ? 'Night' : $panelDim ? 'Dusk' : 'Day'} (click for {$nightMode ? 'Day' : $panelDim ? 'Night' : 'Dusk'})" aria-label="Screen colours"><Icon name={$nightMode || $panelDim ? 'moon' : 'sun'} /></button>
             <button class="g-ibtn" class:is-on={graphsShown} on:click={() => ($phone ? phoneGraphOpen.update(x => !x) : toggleGraphs())} title="Graph window (show / hide)" aria-label="Graph window" aria-pressed={graphsShown}><Icon name="chart" /></button>
@@ -23,18 +23,18 @@
     {#if $simpleView}
         <!-- simplified view (owner, 2026-12-14): plainly visible, with the way back -->
         <div class="g-simplebar" data-g="simple-bar">
-            <Icon name="sail" size={16} /> <b>SIMPLIFIED VIEW</b> <span>small craft · no ECDIS</span>
+            <Icon name="sail" size={16} /> <b>{$_('SIMPLIFIED VIEW')}</b> <span>{$_('small craft · no ECDIS')}</span>
             <Hint title="Simplified view">
                 <p>For vessels with <b>no ECDIS</b>: small ships, yachts, sailing and rowing boats. The route, the weather and waves along it, currents, motion, drift, tides, port weather, compare and SAR are all here.</p>
                 <p>Left out: the RPM / fuel table and engine figures, the least-fuel optimiser, the safe speed and course plan (they need an RPM table), the ship's roll and pitch hull settings, and the ECDIS route files (RTZ and others). Route files: GPX, KML, NMEA, Excel, CSV, text.</p>
                 <p>Type your boat's speed through the water in Route → Waypoints (e.g. 2–3 kn for an ocean rowing boat). The IMO warnings and the roll / pitch estimate are made for ships: for a small boat treat them as a rough guide only.</p>
                 <p>Your settings are kept: the full view comes back as it was.</p>
             </Hint>
-            <button class="g-btn g-btn--s" data-g="simple-off" on:click={toggleSimple}>Full view</button>
+            <button class="g-btn g-btn--s" data-g="simple-off" on:click={toggleSimple}>{$_('Full view')}</button>
         </div>
     {/if}
     <div class="pp-warning g-aid">
-        <Icon name="warn" size={14} /> <span>Planning aid only: not ECDIS, official charts or official weather routing.</span>
+        <Icon name="warn" size={14} /> <span>{$_('Planning aid only: not ECDIS, official charts or official weather routing.')}</span>
         <Hint title="Planning aid only">
             <p>Does not replace ECDIS, official charts, approved stability information or official weather routing.</p>
             <p>Windy's map has no depths or hazards: <b>check the route on ECDIS</b>. Forecasts can be wrong; "no warning" does not mean safe. The master decides.</p>
@@ -60,8 +60,8 @@
          is always one press away; pressing a section (also the one already open) goes to its start -->
     <nav class="g-nav" class:g-nav--away={help} role="tablist" bind:this={navEl}>
         {#each sections as t}
-            <button role="tab" class="g-nav__item" data-g="nav-{t.id}" class:is-on={tab === t.id && !help} aria-selected={tab === t.id && !help} on:click={() => navPress(t.id)} title={t.title}>
-                <Icon name={t.icon} size={19} /><span>{t.label}</span>
+            <button role="tab" class="g-nav__item" data-g="nav-{t.id}" class:is-on={tab === t.id && !help} aria-selected={tab === t.id && !help} on:click={() => navPress(t.id)} title={$_(t.title)}>
+                <Icon name={t.icon} size={19} /><span>{$_(t.label)}</span>
             </button>
         {/each}
     </nav>
@@ -70,7 +70,7 @@
         <!-- help shown in place of the section (0.23.3: no overlay, so Windy's own panel scrolling is untouched) -->
     {:else if tab === 'route'}
         <div class="g-seg" role="radiogroup" aria-label="Route views">
-            {#each routeSegs as s}<button role="radio" class="g-seg__opt" class:is-on={routeSeg === s.id} aria-checked={routeSeg === s.id} on:click={() => setRouteSeg(s.id)}><Icon name={s.icon} size={15} />{s.label}</button>{/each}
+            {#each routeSegs as s}<button role="radio" class="g-seg__opt" class:is-on={routeSeg === s.id} aria-checked={routeSeg === s.id} on:click={() => setRouteSeg(s.id)}><Icon name={s.icon} size={15} />{$_(s.label)}</button>{/each}
         </div>
         {#if routeSeg === 'waypoints'}
             <RouteTab on:fit={fit} />
@@ -83,7 +83,7 @@
         <SettingsTab />
     {:else if tab === 'weather'}
         <div class="g-seg g-seg--4" role="radiogroup" aria-label="Weather views">
-            {#each WEATHER_SEGS as s}<button role="radio" class="g-seg__opt" class:is-on={weatherSeg === s.id} aria-checked={weatherSeg === s.id} on:click={() => setWeatherSeg(s.id)} title={s.title}><Icon name={s.icon} size={15} />{s.label}</button>{/each}
+            {#each WEATHER_SEGS as s}<button role="radio" class="g-seg__opt" class:is-on={weatherSeg === s.id} aria-checked={weatherSeg === s.id} on:click={() => setWeatherSeg(s.id)} title={$_(s.title)}><Icon name={s.icon} size={15} />{$_(s.label)}</button>{/each}
         </div>
         {#if weatherSeg === 'port'}
             <PortWeather />
@@ -94,12 +94,12 @@
         {/if}
     {:else if tab === 'snapshot'}
         <div class="g-seg" role="radiogroup" aria-label="Motion views">
-            {#each MOTION_SEGS as s}<button role="radio" class="g-seg__opt" class:is-on={motionSeg === s.id} aria-checked={motionSeg === s.id} on:click={() => setMotionSeg(s.id)} title={s.title}><Icon name={s.icon} size={15} />{s.label}</button>{/each}
+            {#each MOTION_SEGS as s}<button role="radio" class="g-seg__opt" class:is-on={motionSeg === s.id} aria-checked={motionSeg === s.id} on:click={() => setMotionSeg(s.id)} title={$_(s.title)}><Icon name={s.icon} size={15} />{$_(s.label)}</button>{/each}
         </div>
         <SnapshotTab mode={motionSeg} />
     {:else if tab === 'optimise'}
         <div class="g-seg" class:g-seg--4={optSegs.length === 4} role="radiogroup" aria-label="Optimise views">
-            {#each optSegs as s}<button role="radio" class="g-seg__opt" class:is-on={optSeg === s.id} aria-checked={optSeg === s.id} on:click={() => setOptSeg(s.id)} title={s.title}><Icon name={s.icon} size={15} />{s.label}</button>{/each}
+            {#each optSegs as s}<button role="radio" class="g-seg__opt" class:is-on={optSeg === s.id} aria-checked={optSeg === s.id} on:click={() => setOptSeg(s.id)} title={$_(s.title)}><Icon name={s.icon} size={15} />{$_(s.label)}</button>{/each}
         </div>
         {#if optSeg === 'compare'}
             <CompareTab />
@@ -116,10 +116,10 @@
     {#if help}
         <div class="g-drawer" role="dialog" aria-label="Help">
             <div class="g-drawer__head">
-                <button type="button" class="g-btn g-back" on:click={closeHelp} title="Close Help and go back to {SECTIONS.find(t => t.id === tab)?.label ?? 'the plugin'}"><Icon name="back" size={18} /> Back</button>
-                <b>Help</b>
+                <button type="button" class="g-btn g-back" on:click={closeHelp} title="Close Help and go back to {SECTIONS.find(t => t.id === tab)?.label ?? 'the plugin'}"><Icon name="back" size={18} /> {$_('Back')}</button>
+                <b>{$_('Help')}</b>
                 <div class="g-seg g-drawer__seg">
-                    {#each HELP_SEGS as s}<button class="g-seg__opt" class:is-on={helpSeg === s.id} on:click={() => openHelp(s.id)}><Icon name={s.icon} size={15} />{s.label}</button>{/each}
+                    {#each HELP_SEGS as s}<button class="g-seg__opt" class:is-on={helpSeg === s.id} on:click={() => openHelp(s.id)}><Icon name={s.icon} size={15} />{$_(s.label)}</button>{/each}
                 </div>
                 <button class="g-ibtn g-drawer__x" aria-label="Close help" title="Close" on:click={closeHelp}><Icon name="x" /></button>
             </div>
@@ -159,6 +159,8 @@
      by MapKeeper) so they stay on screen when the panel is closed (owner, 2026-11-30) -->
 <script lang="ts">
     import { loadHints } from './windy/helpLoad';
+    import { _ } from './lib/i18n';
+    import { startLanguage } from './windy/langLoad';
     import bcast from '@windy/broadcast';
     import store from '@windy/store';
     import { showPressureLines } from './windy/weatherJobs';
@@ -446,6 +448,7 @@
         safe('Galenea tab', () => hideReopenTab());
         // the ⓘ explanations come with the help files (scripts/hints.mjs): fetch them quietly so they are there later without internet
         safe('explanations', () => setTimeout(() => loadHints().catch(() => {}), 6000));
+        safe('screen language', () => startLanguage());
         safe('Look', () => (uninstallTheme = installTheme()));
         safe('Phone screen', () => (stopSafeTop = watchSafeTop()));
         // the route, ships and charts on the map: their own part, which keeps running on a phone after Windy closes the panel
