@@ -1271,9 +1271,24 @@ async function go(page, name) {
             const aid = await page.locator('.g-aid').innerText();
             ok(/ECDIS/.test(aid) && !/Planning aid only/.test(aid), 'planning-aid warning translated, ECDIS kept: ' + aid.slice(0, 50));
             await page.screenshot({ path: `${out}/54-language-zh.png` });
+            // the rest of the screens: exact catalogue texts shown in the language (src/windy/domTranslate.ts)
+            await page.locator('[data-g="nav-route"]').click();
+            await page.locator('.g-shell > .g-seg button').first().click();
+            await page.waitForTimeout(400);
+            const rt = await page.locator('.g-shell').innerText();
+            ok(/打开航线文件/.test(rt) && /航线名称/.test(rt), 'Route screen texts in Chinese too (open route file, route name)');
+            await page.screenshot({ path: `${out}/55-language-zh-route.png` });
+            await page.locator('[data-g="nav-settings"]').click();
+            const langDet = page.locator('details', { has: page.locator('[data-g="set-lang"]') });
+            if (!(await langDet.evaluate(e => e.open))) await langDet.locator('summary').click();
+
             await sel.selectOption('auto');
             await page.waitForTimeout(300);
             ok((await page.locator('.g-nav').innerText()).includes('Route') && (await page.locator('[data-g="lang-draft"]').count()) === 0, 'Automatic: back to English (drafts are never chosen by themselves)');
+            await go(page, 'Route');
+            await page.waitForTimeout(300);
+            const rtEn = await page.locator('.g-shell').innerText();
+            ok(/Open route file…/.test(rtEn) && /Route name/.test(rtEn) && !/[\u4e00-\u9fff]/.test(rtEn), 'back in English, the Route screen has no Chinese left');
         }
         // owner, 2026-12-14: boat types with their own settings and drawing, sailing speed from the wind, comfort limits,
         // departure times compared

@@ -8,6 +8,7 @@ import { dict, lang, pickLang } from '../lib/i18n';
 import { langPref } from '../state';
 import { logEvent } from '../lib/activityLog';
 import config from '../pluginConfig';
+import { startDomTranslate } from './domTranslate';
 
 const WEB = 'https://raw.githubusercontent.com/nodecentral1990-cell/galenea-windy-plugin/main/data/i18n/';
 const BASE = IS_APP ? 'data/i18n/' : WEB;
@@ -51,6 +52,11 @@ let started = false;
 export function startLanguage(): void {
     if (started) return;
     started = true;
+    try {
+        startDomTranslate();
+    } catch {
+        /* the wired parts still change */
+    }
     let seq = 0;
     langPref.subscribe(pref => {
         const code = pickLang(pref, windyLang());

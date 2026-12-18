@@ -1,6 +1,6 @@
 // What changed in each version, shown after an update ("What's new") and in the Info tab.
 // Newest first. Add an entry with every release.
-// Only the latest version is in the plugin (Windy's ~3 MB upload limit, 2026-12-01): 0.23.0 to 0.47.0 are the data file
+// Only the latest version is in the plugin (Windy's ~3 MB upload limit, 2026-12-01): 0.23.0 to 0.48.0 are the data file
 // data/help/release-history.json (downloaded when needed, windy/helpLoad.ts), 0.22.0 and older RELEASE-HISTORY.md.
 
 export interface ReleaseNote {
@@ -12,17 +12,17 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
     {
-        version: '0.48.0',
+        version: '0.48.1',
         date: '2026-12-18',
         notes: [
-            'Screen language (Settings → Map display → Screen language): Greek, Chinese (simplified), Russian, Spanish and French, as drafts not yet checked by a native seafarer. So far the section names, view buttons, safety line, Help and the Settings headings change; the rest of the screens stay in English for now. The English text is the one that counts.',
-            'Only the language you pick is downloaded (once, then kept), so the plugin stays within Windy\'s size limit. "Automatic" stays in English until a translation has been checked.',
+            'Screen language: most of the screens now change language (buttons, headings, notes, the ship window, graphs and Settings), not only the section names. Sentences with numbers built in are still English for now.',
+            'Chinese (simplified) now covers every text, including the newest screens. All languages are still drafts not yet checked by a native seafarer: the English text is the one that counts.',
         ],
     },
 ];
 
 /** Newest version whose notes are in data/help/release-history.json (downloaded only when a user comes from before it) */
-export const NEWEST_IN_HISTORY = '0.47.0';
+export const NEWEST_IN_HISTORY = '0.48.0';
 
 /** -1 / 0 / 1 for semantic versions "a.b.c" */
 export function compareVersions(a: string, b: string): number {
