@@ -1277,7 +1277,50 @@ async function go(page, name) {
             await page.waitForTimeout(400);
             const rt = await page.locator('.g-shell').innerText();
             ok(/打开航线文件/.test(rt) && /航线名称/.test(rt), 'Route screen texts in Chinese too (open route file, route name)');
+            const voy = await page.locator('.g-voy').innerText();
+            ok(/\d+ 个表格时次被超出/.test(voy) && !/table times/.test(voy), 'sentences with figures in Chinese, figures kept: ' + (voy.match(/[^\n]*超出[^\n]*/) || [''])[0].slice(0, 60));
             await page.screenshot({ path: `${out}/55-language-zh-route.png` });
+            // English left on the Chinese screens (listed for the translators, not a check)
+            {
+                const left = await page.evaluate(() => {
+                    const out = new Set();
+                    for (const r of document.querySelectorAll('.pp, .g-fw')) {
+                        const tw = document.createTreeWalker(r, NodeFilter.SHOW_TEXT);
+                        for (let n = tw.nextNode(); n; n = tw.nextNode()) {
+                            const t = n.data.trim();
+                            if (!/[A-Za-z]{3}/.test(t) || /[\u4e00-\u9fff]/.test(t) || n.parentElement.closest('input, textarea, select, script, style')) continue;
+                            const el = n.parentElement;
+                            if (!el.offsetParent && getComputedStyle(el).position !== 'fixed') continue;
+                            out.add(JSON.stringify(t).slice(0, 90) + '   <' + el.tagName.toLowerCase() + '> ' + el.innerHTML.replace(/\s+/g, ' ').slice(0, 160));
+                        }
+                    }
+                    return [...out];
+                });
+                const all = new Set(left);
+                for (const sec of ['weather', 'snapshot', 'optimise', 'drift', 'sar', 'settings']) {
+                    await page.locator(`[data-g="nav-${sec}"]`).click().catch(() => {});
+                    await page.waitForTimeout(500);
+                    for (const x of await page.evaluate(() => {
+                        const out = [];
+                        for (const r of document.querySelectorAll('.pp, .g-fw')) {
+                            const tw = document.createTreeWalker(r, NodeFilter.SHOW_TEXT);
+                            for (let n = tw.nextNode(); n; n = tw.nextNode()) {
+                                const t = n.data.trim();
+                                if (!/[A-Za-z]{3}/.test(t) || /[\u4e00-\u9fff]/.test(t) || n.parentElement.closest('input, textarea, select, script, style')) continue;
+                                const el = n.parentElement;
+                                if (!el.offsetParent && getComputedStyle(el).position !== 'fixed') continue;
+                                out.push(JSON.stringify(t).slice(0, 90) + '   <' + el.tagName.toLowerCase() + '> ' + el.innerHTML.replace(/\s+/g, ' ').slice(0, 160));
+                            }
+                        }
+                        return out;
+                    })) all.add(x);
+                }
+                await page.locator('[data-g="nav-route"]').click();
+                left.length = 0;
+                left.push(...all);
+                fs.writeFileSync(`${out}/zh-leftovers.txt`, left.join('\n') + '\n');
+                log.push(`INFO English left on the Chinese Route screen and windows: ${left.length} texts (${out}/zh-leftovers.txt)`);
+            }
             await page.locator('[data-g="nav-settings"]').click();
             const langDet = page.locator('details', { has: page.locator('[data-g="set-lang"]') });
             if (!(await langDet.evaluate(e => e.open))) await langDet.locator('summary').click();
@@ -1289,6 +1332,7 @@ async function go(page, name) {
             await page.waitForTimeout(300);
             const rtEn = await page.locator('.g-shell').innerText();
             ok(/Open route file…/.test(rtEn) && /Route name/.test(rtEn) && !/[\u4e00-\u9fff]/.test(rtEn), 'back in English, the Route screen has no Chinese left');
+            ok(/your limits broken at \d+ table time/.test(await page.locator('.g-voy').innerText()), 'back in English, the sentences with figures read in English again');
         }
         // owner, 2026-12-14: boat types with their own settings and drawing, sailing speed from the wind, comfort limits,
         // departure times compared

@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { get } from 'svelte/store';
 import { _, dict, hashKey, LANGS, pickLang, tx } from '../src/lib/i18n';
+import { fitForTest } from '../src/windy/domTranslate';
 // @ts-ignore plain JavaScript build script
 import { hashKey as buildKey } from '../../i18n/build-lang.mjs';
 
@@ -35,5 +36,26 @@ test('each draft language has its file, and the safety line is in it', () => {
         const f = JSON.parse(fs.readFileSync(`data/i18n/${l.code}.json`, 'utf8'));
         assert.equal(f.lang, l.code);
         assert.ok(f.strings[hashKey('Planning aid only: not ECDIS, official charts or official weather routing.')], l.code);
+    }
+});
+
+test('sentences with figures: the figures go into the translation, the English plural "s" is dropped', () => {
+    const list: [string, string][] = [
+        ['your limits broken at {limitRows} table time{0}', '您的限值在 {limitRows} 个表格时次被超出'],
+        ['SOG for this ETA <b>{sog} kn</b>', '此 ETA 的 SOG <b>{sog} kn</b>'],
+        ['{offTo} nm {offTo2} of the track', '在航迹{offTo2}侧 {offTo} nm'],
+    ];
+    assert.equal(fitForTest(list, 'your limits broken at 18 table times'), '您的限值在 18 个表格时次被超出');
+    assert.equal(fitForTest(list, 'SOG for this ETA <b>9.7 kn</b>'), '此 ETA 的 SOG <b>9.7 kn</b>');
+    assert.equal(fitForTest(list, '12 nm starboard of the track', { [hashKey('starboard')]: '右' }), '在航迹右侧 12 nm');
+    assert.equal(fitForTest(list, 'something else 12 nm'), null);
+    assert.equal(fitForTest(list, 'your limits broken at 18 table times · IMO warnings at 6'), null, 'the plural slot takes only s / es');
+});
+
+test('every language file carries the English shapes of its sentences with figures', () => {
+    for (const l of LANGS.filter(x => x.code !== 'en')) {
+        const f = JSON.parse(fs.readFileSync(`data/i18n/${l.code}.json`, 'utf8'));
+        assert.ok(Array.isArray(f.patterns) && f.patterns.length > 400, l.code);
+        for (const [en] of f.patterns) assert.match(en, /\{\w+\}|</);
     }
 });

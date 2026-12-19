@@ -48,6 +48,8 @@ export function pickLang(pref: string, windyLang: string | null | undefined): st
 /** the language now on screen and its texts (null = English) */
 export const lang = writable<string>('en');
 export const dict = writable<Record<string, string> | null>(null);
+/** sentences with live figures: [English with {placeholders}, translation] (screen translator, src/windy/domTranslate.ts) */
+export const patterns = writable<[string, string][] | null>(null);
 
 function fill(s: string, vars?: Record<string, unknown>): string {
     return vars ? s.replace(/\{(\w+)\}/g, (m, k) => (k in vars ? String(vars[k] ?? '') : m)) : s;

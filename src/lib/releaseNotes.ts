@@ -1,6 +1,6 @@
 // What changed in each version, shown after an update ("What's new") and in the Info tab.
 // Newest first. Add an entry with every release.
-// Only the latest version is in the plugin (Windy's ~3 MB upload limit, 2026-12-01): 0.23.0 to 0.48.0 are the data file
+// Only the latest version is in the plugin (Windy's ~3 MB upload limit, 2026-12-01): 0.23.0 to 0.48.1 are the data file
 // data/help/release-history.json (downloaded when needed, windy/helpLoad.ts), 0.22.0 and older RELEASE-HISTORY.md.
 
 export interface ReleaseNote {
@@ -12,17 +12,17 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
     {
-        version: '0.48.1',
-        date: '2026-12-18',
+        version: '0.48.2',
+        date: '2026-12-19',
         notes: [
-            'Screen language: most of the screens now change language (buttons, headings, notes, the ship window, graphs and Settings), not only the section names. Sentences with numbers built in are still English for now.',
-            'Chinese (simplified) now covers every text, including the newest screens. All languages are still drafts not yet checked by a native seafarer: the English text is the one that counts.',
+            'Screen language: sentences with figures (SOG at RPM, limits broken, worst ahead, the Times summary, the weather bar, the ship window and graph labels) now show in the chosen language with the live figures kept. Chinese is almost complete; the other languages follow.',
+            'Still a draft translation, not checked by a native seafarer: the English text is the one that counts.',
         ],
     },
 ];
 
 /** Newest version whose notes are in data/help/release-history.json (downloaded only when a user comes from before it) */
-export const NEWEST_IN_HISTORY = '0.48.0';
+export const NEWEST_IN_HISTORY = '0.48.1';
 
 /** -1 / 0 / 1 for semantic versions "a.b.c" */
 export function compareVersions(a: string, b: string): number {
