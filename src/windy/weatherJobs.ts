@@ -28,6 +28,7 @@ import {
 } from '../state';
 import { clearExtraCache, clearForecastCache, deviceOffline, extraStatus, fetchSeries, latestRun, lastSweepReport, memoryUse, offlineUse, omStatus, resetOfflineUse, runLimited, setFreeFill, sweep, windyCoverage, type SweepKind } from './forecast';
 import { IS_APP } from '../lib/appMode';
+import { computePlan, type Route } from '../lib/model';
 import { fmtRun } from '../lib/weather';
 import store from '@windy/store';
 import { logEvent } from '../lib/activityLog';
@@ -295,6 +296,54 @@ export async function refreshWeather(opts: { fresh?: boolean; title?: string; qu
         weatherBusy.set(false);
         if (!quiet) workEnd();
     }
+}
+
+/** A forecast is downloaded near this place (route points, area) */
+export const isCovered = (p: { lat: number; lon: number }): boolean => coveredNm(p) <= COVER_NM;
+
+/**
+ * Voyage plan (owner, 2026-12-20): the forecast for every passage, each for its own times. Points already downloaded
+ * (any passage, the area) are not asked for again. Returns how many points were fetched and how many failed.
+ */
+export async function fetchVoyageWeather(routes: Route[]): Promise<{ fetched: number; failed: number; stopped: boolean }> {
+    if (get(weatherBusy)) return { fetched: 0, failed: 0, stopped: true };
+    weatherBusy.set(true);
+    const sig = (signal = { cancelled: false });
+    const auto = get(wxAuto);
+    const labels = routes.map((r, i) => `${i + 1}. ${r.name}`);
+    workStart('Getting the weather for every passage', labels, sig, true);
+    let fetched = 0;
+    let failed = 0;
+    try {
+        for (let i = 0; i < routes.length && !sig.cancelled; i++) {
+            const bp = computePlan(routes[i], get(vessel));
+            const pts = routePointsByLeg(bp).filter(p => !isCovered(p));
+            const range = bp.etd != null && bp.eta != null ? { start: bp.etd, end: bp.eta } : undefined;
+            workProgress(labels[i], 0, pts.length);
+            const res = await runLimited(
+                pts.map(pt => () => fetchSeries(pt.lat, pt.lon, get(tableStepH) < 3 ? 1 : 3, range, { extra: auto.extras })),
+                PARALLEL,
+                n => workProgress(labels[i], n, pts.length),
+                sig,
+            );
+            const ok = res.filter((x): x is NonNullable<typeof x> => !!x);
+            for (const x of ok) pool.set(pkey(x.lat, x.lon), x);
+            fetched += ok.length;
+            failed += res.length - ok.length;
+            workProgress(labels[i], pts.length, pts.length);
+        }
+        publish();
+        wxPlanKey.set(get(planKey));
+        lastRouteFetch.set(Date.now());
+        logEvent('weather', `Voyage weather: ${fetched} new forecast points for ${routes.length} passages${failed ? `, ${failed} failed` : ''}${sig.cancelled ? ' (stopped)' : ''}`);
+    } catch (err) {
+        logEvent('error', `Voyage weather failed: ${(err as Error).message}`);
+        throw err;
+    } finally {
+        weatherBusy.set(false);
+        workEnd();
+    }
+    return { fetched, failed, stopped: sig.cancelled };
 }
 
 /** Forecast for the area grid (owner, 2026-11-19: north / south latitude, east / west longitude, "Get weather") */

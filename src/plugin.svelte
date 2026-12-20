@@ -49,7 +49,7 @@
     {/if}
     <UpdateBanner />
     {#if dragDepth > 0}
-        <div class="g-drop" data-g="drop-banner"><Icon name="folder" size={16} /> Drop the route file here: one file opens as your route, several go into Optimise → Compare</div>
+        <div class="g-drop" data-g="drop-banner"><Icon name="folder" size={16} /> Drop the route file here: one file opens as your route, several go into Route → Compare</div>
     {/if}
     {#if $work?.inline && (tab !== 'weather' || help)}<InlineWork job={$work} />{/if}
     {#if $dropNote}
@@ -73,7 +73,26 @@
             {#each routeSegs as s}<button role="radio" class="g-seg__opt" class:is-on={routeSeg === s.id} aria-checked={routeSeg === s.id} on:click={() => setRouteSeg(s.id)}><Icon name={s.icon} size={15} />{$_(s.label)}</button>{/each}
         </div>
         {#if routeSeg === 'waypoints'}
+            <PassageList />
             <RouteTab on:fit={fit} />
+            <!-- owner, 2026-12-20: "one place i want to work with all route": the Optimise tools (safe speed and course,
+                 change the track, compare, departure times) sit under the waypoints instead of a section of their own -->
+            <div class="g-card" data-g="route-tools" bind:this={toolsEl}>
+                <div class="g-card__head"><span class="g-card__title">{$_('Work on this route')}</span></div>
+                <div class="g-seg" class:g-seg--4={optSegs.length === 4} role="radiogroup" aria-label="Route tools">
+                    {#each optSegs as s}<button role="radio" class="g-seg__opt" class:is-on={optSeg === s.id} aria-checked={optSeg === s.id} on:click={() => setOptSeg(optSeg === s.id ? '' : s.id)} title={$_(s.title)}><Icon name={s.icon} size={15} />{$_(s.label)}</button>{/each}
+                </div>
+                {#if !optSeg}<p class="pp-note" style="margin:0">{$_('Pick a tool: it opens here, under your waypoints. Press it again to close it.')}</p>{/if}
+            </div>
+            <div data-g="route-tool-body">
+                {#if optSeg === 'compare'}
+                    <CompareTab />
+                {:else if optSeg === 'departure'}
+                    <DeparturePlanner />
+                {:else if optSeg}
+                    <OptimiseTab mode={optSeg} />
+                {/if}
+            </div>
         {:else if routeSeg === 'speed'}
             <SpeedTab />
         {:else}
@@ -97,17 +116,6 @@
             {#each MOTION_SEGS as s}<button role="radio" class="g-seg__opt" class:is-on={motionSeg === s.id} aria-checked={motionSeg === s.id} on:click={() => setMotionSeg(s.id)} title={$_(s.title)}><Icon name={s.icon} size={15} />{$_(s.label)}</button>{/each}
         </div>
         <SnapshotTab mode={motionSeg} />
-    {:else if tab === 'optimise'}
-        <div class="g-seg" class:g-seg--4={optSegs.length === 4} role="radiogroup" aria-label="Optimise views">
-            {#each optSegs as s}<button role="radio" class="g-seg__opt" class:is-on={optSeg === s.id} aria-checked={optSeg === s.id} on:click={() => setOptSeg(s.id)} title={$_(s.title)}><Icon name={s.icon} size={15} />{$_(s.label)}</button>{/each}
-        </div>
-        {#if optSeg === 'compare'}
-            <CompareTab />
-        {:else if optSeg === 'departure'}
-            <DeparturePlanner />
-        {:else}
-            <OptimiseTab mode={optSeg} />
-        {/if}
     {:else if tab === 'drift'}
         <DriftTab />
     {:else if tab === 'sar'}
@@ -158,6 +166,7 @@
 <!-- the graph window, ship window, weather bar and the floating settings window live in the map part (MapWindows.svelte, started
      by MapKeeper) so they stay on screen when the panel is closed (owner, 2026-11-30) -->
 <script lang="ts">
+    import './lib/cssPack';
     import { loadHints } from './windy/helpLoad';
     import { _ } from './lib/i18n';
     import { startLanguage } from './windy/langLoad';
@@ -165,6 +174,7 @@
     import store from '@windy/store';
     import { showPressureLines } from './windy/weatherJobs';
     import { onDestroy, onMount, tick } from 'svelte';
+    import PassageList from './ui/PassageList.svelte';
     import { get } from 'svelte/store';
 
     import config from './pluginConfig';
@@ -263,10 +273,9 @@
     // UI overhaul (owner, 2026-11-02; windy/notes/ui-redesign-spec.md §2): 9 tabs → 5 sections + a Help drawer
     const shortName = title.split(' – ')[0];
     const SECTIONS = [
-        { id: 'route', label: 'Route', icon: 'route', title: 'Waypoints, speed and fuel, distances' },
+        { id: 'route', label: 'Route', icon: 'route', title: 'Waypoints, safe speed and course, change the track, compare, departure times, speed and fuel, distances' },
         { id: 'weather', label: 'Weather', icon: 'weather', title: 'Forecast along the route, table, charts on the map' },
         { id: 'snapshot', label: 'Motion', icon: 'motion', title: 'Polar diagram: IMO warnings, roll and pitch at the map time' },
-        { id: 'optimise', label: 'Optimise', icon: 'bolt', title: 'Safe speed and course plan, route optimisation, compare routes' },
         { id: 'drift', label: 'Drift', icon: 'drift', title: 'Where the ship drifts while stopped: tracks, land warnings, drift polar' },
         { id: 'sar', label: 'SAR', icon: 'lifebuoy', title: 'Search and rescue: IAMSAR search patterns (expanding square, sector, track line, parallel track for 1 to 8 ships, creeping line, ship + aircraft, radar)' },
         { id: 'settings', label: 'Settings', icon: 'gear', title: 'All settings' },
@@ -314,15 +323,16 @@
     // simplified view (owner, 2026-12-14): no Speed & fuel (RPM table), Optimise shows Compare only
     $: routeSegs = $simpleView ? ROUTE_SEGS.filter(x => x.id !== 'speed') : ROUTE_SEGS;
     $: optSegs = $simpleView ? OPT_SEGS.filter(x => x.id === 'compare' || x.id === 'departure') : OPT_SEGS;
-    $: sections = $simpleView ? SECTIONS.map(x => (x.id === 'optimise' ? { ...x, label: 'Compare', icon: 'compare', title: 'Compare routes and departure times' } : x)) : SECTIONS;
+    $: sections = SECTIONS;
     $: if ($simpleView && routeSeg === 'speed') routeSeg = 'waypoints';
-    $: if ($simpleView && optSeg !== 'compare' && optSeg !== 'departure') optSeg = 'compare';
+    $: if ($simpleView && optSeg && optSeg !== 'compare' && optSeg !== 'departure') optSeg = '';
     function toggleSimple() {
         simpleView.update(v => !v);
         logEvent('setting', `View: ${get(simpleView) ? 'simplified (small craft)' : 'full'}`);
     }
     let routeSeg: (typeof ROUTE_SEGS)[number]['id'] = 'waypoints';
-    let optSeg: (typeof OPT_SEGS)[number]['id'] = 'speed';
+    let optSeg: (typeof OPT_SEGS)[number]['id'] | '' = '';
+    let toolsEl: HTMLElement | null = null;
     let help = false;
     let helpSeg: (typeof HELP_SEGS)[number]['id'] = 'guide';
     $: screenNow.set({ tab, help });
@@ -332,9 +342,9 @@
             openTab('route');
             return setRouteSeg('speed');
         }
-        if (id === 'compare') {
-            openTab('optimise');
-            return setOptSeg('compare');
+        if (id === 'compare' || id === 'optimise') {
+            void showTool(id === 'compare' ? 'compare' : optSeg);
+            return;
         }
         if (id === 'info' || id === 'usage') return openHelp(id === 'info' ? 'guide' : 'usage');
         tab = id;
@@ -347,7 +357,20 @@
     }
     function setOptSeg(id: typeof optSeg) {
         optSeg = id;
-        logEvent('tab', `Optimise view: ${id}`);
+        logEvent('tab', `Route tool: ${id || 'closed'}`);
+    }
+    /** Old "Optimise" section links (strip, Distances, file drop, settings "Used in"): Route → Waypoints, tool open below */
+    async function showTool(id: typeof optSeg) {
+        tab = 'route';
+        help = false;
+        routeSeg = 'waypoints';
+        if (id) setOptSeg(id);
+        await tick();
+        try {
+            toolsEl?.scrollIntoView({ block: 'start' });
+        } catch {
+            /* stays where it is */
+        }
     }
     function openHelp(id?: typeof helpSeg) {
         if (id) helpSeg = id;
@@ -392,10 +415,10 @@
             if (t.settings) openSettingsSection(t.settings, true);
             return openTab('settings');
         }
+        if (t.tab === 'optimise') return showTool((t.seg as typeof optSeg) ?? optSeg);
         openTab(t.tab);
         if (t.tab === 'route' && t.seg) setRouteSeg(t.seg as typeof routeSeg);
         if (t.tab === 'weather' && t.seg) setWeatherSeg(t.seg as typeof weatherSeg);
-        if (t.tab === 'optimise' && t.seg) setOptSeg(t.seg as typeof optSeg);
         if (t.tab === 'snapshot' && t.seg) setMotionSeg(t.seg as typeof motionSeg);
     }
     let headEl: HTMLElement | null = null;

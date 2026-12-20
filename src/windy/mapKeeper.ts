@@ -1,6 +1,7 @@
 // Starts and stops the map part (src/MapKeeper.svelte): one copy only, kept in a hidden box of its own outside the panel,
 // so it lives on when Windy closes the panel on a phone (owner's report, 2026-11-26).
 
+import '../lib/cssPack';
 import { startLanguage } from './langLoad';
 import MapKeeper from '../MapKeeper.svelte';
 import MapWindows from '../MapWindows.svelte';

@@ -71,13 +71,13 @@
                     {/each}
                 </div>
                 <div class="g-row">
-                    <button class="g-btn g-btn--s" data-g="route-options-compare" disabled={!optSel.size} on:click={toCompare} title="Each ticked option goes on the map in its own colour and into Optimise → Compare (weather, fuel, ETA side by side)"><Icon name="map" size={14} /> Map and Compare ({optSel.size})</button>
+                    <button class="g-btn g-btn--s" data-g="route-options-compare" disabled={!optSel.size} on:click={toCompare} title="Each ticked option goes on the map in its own colour and into Route → Compare (weather, fuel, ETA side by side)"><Icon name="map" size={14} /> Map and Compare ({optSel.size})</button>
                     <button class="g-btn g-btn--s g-btn--primary" data-g="route-options-use" disabled={optSel.size !== 1} on:click={useOption} title="Make the ticked option your route (the route there now is kept in Compare)"><Icon name="route" size={14} /> Use as my route</button>
                 </div>
                 {#if used}
                     <div class="g-row" data-g="route-options-next">
                         <button class="g-btn g-btn--s" on:click={() => goScreen({ tab: 'route', seg: 'waypoints' })} title="Route → Waypoints → Save: RTZ, Transas, Furuno, JRC, GPX, Excel and the other formats"><Icon name="download" size={14} /> Save for the ECDIS</button>
-                        <button class="g-btn g-btn--s" on:click={() => goScreen({ tab: 'optimise', seg: 'route' })} title="Optimise → Change the track: least fuel within your weather limits"><Icon name="bolt" size={14} /> Weather routing</button>
+                        <button class="g-btn g-btn--s" on:click={() => goScreen({ tab: 'optimise', seg: 'route' })} title="Route → Change the track: least fuel within your weather limits"><Icon name="bolt" size={14} /> Weather routing</button>
                         <button class="g-btn g-btn--s" on:click={() => goScreen({ tab: 'optimise', seg: 'compare' })}><Icon name="compare" size={14} /> Compare</button>
                     </div>
                 {/if}
@@ -267,7 +267,7 @@
     function toCompare() {
         if (!opt) return;
         for (const i of optSel) addToCompare(optRoute(opt.list[i]));
-        status = `${optSel.size} option(s) on the map and in Optimise → Compare (weather, fuel and ETA side by side).`;
+        status = `${optSel.size} option(s) on the map and in Route → Compare (weather, fuel and ETA side by side).`;
         statusWarn = false;
     }
     function useOption() {

@@ -64,7 +64,7 @@
     <p class="pp-note">Versions 0.22.0 and older: RELEASE-HISTORY.md on the plugin's public code page (github.com/nodecentral1990-cell/galenea-windy-plugin). Updates: ⚙ Settings → Updates (check now, or by itself once a day; a green "Update" button appears next to the ⓘ when a new version is out).</p></div></details>
 </div>
 <style>
-    .gd-link {
+    button.gd-link {
         border: 0;
         background: none;
         padding: 0;

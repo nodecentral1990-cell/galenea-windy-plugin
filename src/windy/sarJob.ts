@@ -318,7 +318,7 @@ export function useAsRoute(unitIdx: number): string {
     let kept = '';
     if (old.waypoints.length >= 2) {
         addToCompare(old);
-        kept = ` Your previous route "${old.name}" is kept in Optimise → Compare.`;
+        kept = ` Your previous route "${old.name}" is kept in Route → Compare.`;
     }
     dragMove(true);
     route.set(rt);

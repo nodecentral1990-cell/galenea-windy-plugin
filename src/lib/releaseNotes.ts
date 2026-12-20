@@ -1,6 +1,6 @@
 // What changed in each version, shown after an update ("What's new") and in the Info tab.
 // Newest first. Add an entry with every release.
-// Only the latest version is in the plugin (Windy's ~3 MB upload limit, 2026-12-01): 0.23.0 to 0.48.1 are the data file
+// Only the latest version is in the plugin (Windy's ~3 MB upload limit, 2026-12-01): 0.23.0 to 0.48.2 are the data file
 // data/help/release-history.json (downloaded when needed, windy/helpLoad.ts), 0.22.0 and older RELEASE-HISTORY.md.
 
 export interface ReleaseNote {
@@ -12,17 +12,20 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
     {
-        version: '0.48.2',
-        date: '2026-12-19',
+        version: '0.49.0',
+        date: '2026-12-20',
         notes: [
-            'Screen language: sentences with figures (SOG at RPM, limits broken, worst ahead, the Times summary, the weather bar, the ship window and graph labels) now show in the chosen language with the live figures kept. Chinese is almost complete; the other languages follow.',
-            'Still a draft translation, not checked by a native seafarer: the English text is the one that counts.',
+            'Voyage list (Route → Waypoints, at the top): several port-to-port passages, each with its own ETD, ETA, speed, fuel and weather, and a port stay between them with ETB and ETD. Make it from your route, cut a route at its planned stops, or add the next passage from the last port.',
+            'Each port: ETB, ETD and time in port; a red line when a passage arrives after the ETB, with one button to move the rest of the voyage; "Weather in port" for the stay (hour by hour, not a harbour forecast; tide above mean sea level, not chart datum).',
+            'Get weather for all passages, and Save all passages (one zip, a route file per passage; check each on the ECDIS before use). The other passages show on the map as dotted lines.',
+            'One place for the route: Speed & course, Change the track, Compare and Departure times are now under the waypoints (Route → Waypoints → Work on this route). The Optimise section is gone from the section bar.',
+            'Greek: more of the screen in Greek (sentences built with figures). Still a draft translation.',
         ],
     },
 ];
 
 /** Newest version whose notes are in data/help/release-history.json (downloaded only when a user comes from before it) */
-export const NEWEST_IN_HISTORY = '0.48.1';
+export const NEWEST_IN_HISTORY = '0.48.2';
 
 /** -1 / 0 / 1 for semantic versions "a.b.c" */
 export function compareVersions(a: string, b: string): number {

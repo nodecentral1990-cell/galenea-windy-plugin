@@ -31,7 +31,8 @@
 <label class="gs-check"><input type="checkbox" bind:checked={$optSettings.avoidImo} /> Steer clear of IMO roll / broaching warnings (counted as 20 t of fuel per hour)</label>
 <label class="gs-check"
     ><input type="checkbox" bind:checked={$optSettings.avoidRoll} />
-    <span>Keep out of places where the roll estimate is above your roll mark (Roll and pitch → Mark roll above{$vessel.rollLimitDeg ? `: ${$vessel.rollLimitDeg}°` : ': not set, so off'})</span></label
+    <span><span>Keep out of places where the roll estimate is above your roll mark (Roll and pitch → Mark roll above).</span>
+        {#if $vessel.rollLimitDeg}<b>{$vessel.rollLimitDeg}°</b>{:else}<span>Not set, so off.</span>{/if}</span></label
 >
 <p class="pp-note">"Never enter": if no track can keep out of the red limits and still arrive on time, the optimiser says so and shows the least exposed one.</p>
 

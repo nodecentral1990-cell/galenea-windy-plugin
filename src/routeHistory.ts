@@ -95,3 +95,11 @@ export function onUndoKey(e: KeyboardEvent): void {
         e.stopPropagation();
     }
 }
+
+/** Another route put on screen that is not an edit (a voyage passage opened): no undo back into the other one */
+export function replaceRoute(r: Route): void {
+    apply(JSON.stringify(r));
+    past.length = 0;
+    future.length = 0;
+    tell();
+}

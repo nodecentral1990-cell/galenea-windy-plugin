@@ -137,7 +137,7 @@
         {#if $work?.inline && $work.title.includes('map')}<InlineWork job={$work} />{/if}
         {#if Object.keys($layerReadAt).length}
             <p class="wx-readat" data-g="layer-read-at">
-                {#each Object.entries($layerReadAt) as [k, r], n}{n ? ' · ' : ''}{kindLabel(k)} read {fmtTime(r.at)} UTC (<b>{ago(r.at, nowTick)}</b>, {r.n} of {r.of} times){/each}
+                {#each Object.entries($layerReadAt) as [k, r], n}{n ? ' · ' : ''}{kindLabel(k)} read {fmtTime(r.at)} UTC (<b>{ago(r.at, nowTick)}</b>, <span title="Times read / times asked">{r.n}/{r.of}</span>){/each}
             </p>
         {/if}
         {#if climFrom != null}<div class="g-status" data-g="clim-note">Forecast ends about {fmtTime(climFrom)} UTC: after that the rows marked <b>C</b> (grey) and the ETA use the <b>usual weather of the month</b> (climate averages from ERA5, 2006–2025), <b>not a forecast</b>. Check again as the forecast grows. <span class="pp-note">Contains modified Copernicus Climate Change Service information 2026 (ERA5, © ECMWF, CC BY 4.0).</span></div>{/if}
@@ -297,7 +297,7 @@
             background: #3949ab;
         }
     }
-    .runinfo {
+    .g-prov.runinfo {
         background: rgba(63, 169, 255, 0.12);
         border-left: 3px solid #3fa9ff;
         padding: 4px 6px;

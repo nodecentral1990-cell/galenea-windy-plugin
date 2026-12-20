@@ -4,7 +4,7 @@
 
 import type { GlyphStyle } from './lib/glyphStyles';
 import { fullFlagColors, type FlagColors } from './lib/shipGlyph';
-import { derived, readable, writable, type Writable } from 'svelte/store';
+import { derived, get, readable, writable, type Writable } from 'svelte/store';
 
 import { computePlan, currentsOn, emptyVessel, newRoute, newWaypoint, type Route, type Vessel } from './lib/model';
 import { currentAt, defaultThresholds, weatherAt, type Thresholds, type WxPoint, type WxSeries } from './lib/weather';
@@ -12,6 +12,7 @@ import { simulate, type SimResult } from './lib/speed';
 import { climateAt } from './lib/climate';
 import { etaRange as etaRangeCalc, type EnsSet, type EtaRange } from './lib/etaRange';
 import type { ShipStyle } from './lib/shipSymbols';
+import type { Voyage } from './lib/voyage';
 
 const KEY = 'windy-plugin-passage-plan:v1';
 
@@ -500,3 +501,29 @@ export const etaRange = derived(
 /** Screen language (owner, 2026-12-17: "start wiring in the languages"): 'auto' = Windy's language when that translation has been
  *  checked by a native seafarer, else English; or a language code picked in Settings → Map display (src/lib/i18n.ts) */
 export const langPref = persisted<string>('lang', 'auto');
+
+// ---------- Voyage plan: several passages and port stays (owner, 2026-12-20; src/lib/voyage.ts) ----------
+/** The voyage list (null = a single route, as before). The passage on screen is the route above. */
+export const voyage = persisted<Voyage | null>('voyage', null);
+let voyTimer: ReturnType<typeof setTimeout> | null = null;
+/** Write the route on screen back into its passage (its ETD is also the port's ETD before it) */
+export function syncVoyage(): void {
+    if (voyTimer) clearTimeout(voyTimer);
+    voyTimer = null;
+    const v = get(voyage);
+    const r = get(route);
+    if (!v || !v.passages[v.active]) return;
+    if (JSON.stringify(v.passages[v.active]) === JSON.stringify(r)) return;
+    const passages = v.passages.slice();
+    passages[v.active] = JSON.parse(JSON.stringify(r)) as Route;
+    const stays = v.stays.slice();
+    const before = stays[v.active - 1];
+    if (before && before.etd !== r.etd) stays[v.active - 1] = { ...before, etd: r.etd };
+    voyage.set({ ...v, passages, stays });
+}
+// a drag changes the route many times a second: written back when the editing pauses
+route.subscribe(() => {
+    if (!get(voyage)) return;
+    if (voyTimer) clearTimeout(voyTimer);
+    voyTimer = setTimeout(syncVoyage, 400);
+});

@@ -398,6 +398,8 @@ export function installTheme(): () => void {
         el = document.createElement('style');
         el.id = 'galenea-theme';
         el.textContent = CSS;
+        // after the screens' own styles (src/lib/cssPack.ts, put in when the code loads): the main sheet wins a tie, as
+        // when Svelte added a screen's styles on first drawing, before this sheet (e.g. 16 px boxes on phones)
         document.head.appendChild(el);
     }
     return () => {

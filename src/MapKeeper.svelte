@@ -34,6 +34,7 @@
         planKey,
         route,
         savedRoutes,
+        voyage,
         selectWp,
         selectedUids,
         shipStepH,
@@ -346,7 +347,12 @@
         return pos ? (projectOnLegs(p.legs, pos.lat, pos.lon)?.alongNm ?? null) : null;
     }
     $: layer && layer.render($route, $plan, $selectedUids, $landUids, doneNm);
-    $: layer && layer.renderCompare($savedRoutes.filter(s => s.show).map(s => ({ name: s.route.name, color: s.color, waypoints: s.route.waypoints })));
+    // the voyage list's other passages too (owner, 2026-12-20), dotted in grey-blue
+    $: layer &&
+        layer.renderCompare([
+            ...$savedRoutes.filter(s => s.show).map(s => ({ name: s.route.name, color: s.color, waypoints: s.route.waypoints })),
+            ...($voyage ? $voyage.passages.filter((_, j) => j !== $voyage?.active).map(p => ({ name: p.name, color: '#9fb4d9', waypoints: p.waypoints })) : []),
+        ]);
 
     let ships: ShipPosition[] = [];
     let now: ShipPosition | null = null;

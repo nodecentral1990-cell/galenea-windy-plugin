@@ -252,3 +252,23 @@ export function placeSources(d: PlaceResult): string[] {
     out.push('Sun and moon: worked out by the plugin');
     return out;
 }
+
+/** Port stay (voyage plan, owner 2026-12-20): the weather between ETB and ETD at the port, hour by hour */
+export interface StayWeather {
+    hours: PlaceHour[];
+    days: PlaceDay[];
+    /** Hours of the stay the forecast reaches */
+    covered: number;
+    total: number;
+    info: ReturnType<typeof forecastInfo>;
+    marineOk: boolean;
+    fetched: number;
+}
+export async function stayWeather(lat: number, lon: number, etb: number, etd: number): Promise<StayWeather> {
+    const startDay = Math.floor(etb / DAY) * DAY;
+    const days = Math.max(1, Math.min(16, Math.ceil((etd - startDay) / DAY)));
+    const [series, marine] = await Promise.all([fetchSeries(lat, lon, 1, { start: etb, end: etd }).catch(() => null), getMarine(lat, lon)]);
+    const built = buildPlace(series, marine.m, lat, lon, startDay, days, iconAtOf(series));
+    const hours = built.hours.filter(h => h.t >= etb - 1800e3 && h.t <= etd);
+    return { hours, days: built.days, covered: hours.filter(h => h.wx).length, total: hours.length, info: series ? forecastInfo([series]) : null, marineOk: !!marine.m, fetched: Date.now() };
+}

@@ -7,6 +7,7 @@ import rollupSvelte from 'rollup-plugin-svelte';
 import { minCss } from './scripts/min-css.mjs';
 import { stripHints } from './scripts/hints.mjs';
 import { cssHash } from './scripts/css-hash.mjs';
+import { cssPack } from './scripts/css-pack.mjs';
 import rollupSwc from 'rollup-plugin-swc3';
 import rollupCleanup from 'rollup-plugin-cleanup';
 
@@ -56,10 +57,12 @@ export default {
     plugins: [
         minCss(),
         stripHints(),
+        cssPack(),
         rollupSvelte({
             // short scoped class names (scripts/css-hash.mjs: Windy's upload size limit)
             compilerOptions: { cssHash },
-            emitCss: false,
+            // the styles are packed into one (scripts/css-pack.mjs)
+            emitCss: true,
             preprocess: {
                 style: less({
                     sourceMap: false,

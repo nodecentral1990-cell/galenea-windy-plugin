@@ -5,6 +5,7 @@ import rollupSvelte from 'rollup-plugin-svelte';
 import { minCss } from '../scripts/min-css.mjs';
 import { stripHints } from '../scripts/hints.mjs';
 import { cssHash } from '../scripts/css-hash.mjs';
+import { cssPack } from '../scripts/css-pack.mjs';
 import rollupSwc from 'rollup-plugin-swc3';
 import { less } from 'svelte-preprocess-less';
 import sveltePreprocess from 'svelte-preprocess';
@@ -28,10 +29,12 @@ export default {
         stubs,
         minCss(),
         stripHints(),
+        cssPack(),
         rollupSvelte({
             // short scoped class names (scripts/css-hash.mjs: Windy's upload size limit)
             compilerOptions: { cssHash },
-            emitCss: false,
+            // the styles are packed into one (scripts/css-pack.mjs)
+            emitCss: true,
             preprocess: { style: less({ math: 'always' }), script: data => sveltePreprocess().script(data) },
         }),
         rollupSwc({ include: ['**/*.ts', '**/*.svelte'] }),

@@ -18,7 +18,7 @@ const ok = (c, m) => log.push((c ? 'PASS ' : 'FAIL ') + tag + m);
 /** Buttons, links, boxes and switches on screen that are smaller than a 38 px touch target, and text boxes under 16 px */
 const scanPage = () => {
     const vis = e => { const st = getComputedStyle(e); const b = e.getBoundingClientRect(); return st.visibility !== 'hidden' && st.display !== 'none' && b.width > 0 && b.height > 0; };
-    const name = e => (e.tagName.toLowerCase() + '.' + String(e.className && e.className.baseVal === undefined ? e.className : '').trim().split(/\s+/).filter(c => !/^(svelte-|pw[0-9a-z]{4,}$)/.test(c)).slice(0, 2).join('.') + ' "' + (e.innerText || e.getAttribute('aria-label') || e.title || '').trim().replace(/\s+/g, ' ').slice(0, 20) + '"');
+    const name = e => (e.tagName.toLowerCase() + '.' + String(e.className && e.className.baseVal === undefined ? e.className : '').trim().split(/\s+/).filter(c => !/^(svelte-|pw[0-9a-z]{4,}$|pz[0-9a-z]{1,}$)/.test(c)).slice(0, 2).join('.') + ' "' + (e.innerText || e.getAttribute('aria-label') || e.title || '').trim().replace(/\s+/g, ' ').slice(0, 20) + '"');
     const small = [];
     const tiny = [];
     for (const e of document.querySelectorAll('.pp button, .pp select, .pp summary, .pp input, .pp textarea, .pp label.switch, .pp label.gp__sw, .g-pop button')) {
@@ -139,6 +139,17 @@ async function run(browser, W, H, out) {
         await page.locator('.pp-overlay .g-back').click();
         await page.waitForTimeout(150);
         ok((await page.locator('.pp-overlay').count()) === 0 && (await page.locator('.g-card__title', { hasText: /^Waypoints/ }).count()) === 1, 'full-size waypoint table: Back closes it and the Route section is there again');
+    }
+    // voyage list (owner, 2026-12-20): fits the phone (its table scrolls inside its own box)
+    {
+        await page.locator('[data-g="voyage-start"]').click();
+        await page.waitForTimeout(300);
+        ok((await page.locator('[data-g="voyage-passage"]').count()) === 1, 'voyage list on the phone: one passage made from the route');
+        await shot('p01c-voyage'); await noSideScroll('Voyage list'); await scan('Voyage list');
+        await page.locator('[data-g="voyage-close"]').click();
+        await page.locator('[data-g="voyage-ask"] button', { hasText: 'Yes' }).click();
+        await page.waitForTimeout(200);
+        ok((await page.locator('[data-g="voyage-passage"]').count()) === 0, 'voyage list on the phone: closed again');
     }
     const nav = n => page.locator('nav.g-nav button', { hasText: n }).click();
     const seg = n => page.locator('.g-shell > .g-seg button', { hasText: n }).click();
@@ -308,15 +319,17 @@ async function run(browser, W, H, out) {
     ok((await page.locator('.g-fold label.switch').count()) === 5, 'Motion gear on the phone: the polar switches in place');
     await shot('p06c-motion-gear'); await noSideScroll('Motion with the gear open');
     await page.locator('.g-fold .g-fold__done').first().click();
-    await nav('Optimise'); await page.waitForTimeout(200); await shot('p07-optimise'); await noSideScroll('Optimise'); await scan('Optimise');
-    await seg('Change the track'); await page.waitForTimeout(200); await shot('p08-track'); await noSideScroll('Change the track'); await scan('Change the track');
-    await seg('Compare'); await page.waitForTimeout(200); await shot('p09-compare'); await noSideScroll('Compare'); await scan('Compare');
+    // owner, 2026-12-20: the Optimise tools are under the waypoints
+    const tool = async n => { const b = page.locator('[data-g="route-tools"] .g-seg button', { hasText: n }); if ((await b.getAttribute('aria-checked')) !== 'true') await b.click(); };
+    await nav('Route'); await seg('Waypoints'); await tool('Speed & course'); await page.waitForTimeout(200); await shot('p07-optimise'); await noSideScroll('Optimise'); await scan('Optimise');
+    await tool('Change the track'); await page.waitForTimeout(200); await shot('p08-track'); await noSideScroll('Change the track'); await scan('Change the track');
+    await tool('Compare'); await page.waitForTimeout(200); await shot('p09-compare'); await noSideScroll('Compare'); await scan('Compare');
     await nav('Drift'); await page.waitForTimeout(200); await shot('p09b-drift'); await noSideScroll('Drift'); await scan('Drift');
     ok((await page.locator('[data-g="drift-start"]').count()) === 1, 'Drift on the phone: the start form is there');
     // SAR (owner, 2026-12-01): the seventh section fits the bar with its label whole; datum, pattern, table on the phone
     {
         const labels = await page.locator('nav.g-nav button').evaluateAll(bs => bs.map(b => { const s = b.querySelector('span'); return { t: s.textContent, cut: s.scrollWidth > s.clientWidth + 1 || b.getBoundingClientRect().right > window.innerWidth + 1 }; }));
-        ok(labels.length === 7 && labels.every(l => !l.cut), `section bar: 7 sections, no label cut off (${labels.filter(l => l.cut).map(l => l.t).join(', ') || 'all whole'})`);
+        ok(labels.length === 6 && labels.every(l => !l.cut), `section bar: 6 sections, no label cut off (${labels.filter(l => l.cut).map(l => l.t).join(', ') || 'all whole'})`);
         await nav('SAR'); await page.waitForTimeout(200);
         ok(/Planning aid only\. Follow the SMC \/ OSC instructions and IAMSAR Vol\. III\./.test(await page.locator('[data-g="sar-aid"]').innerText()), 'SAR on the phone: the planning-aid line');
         ok((await page.locator('[data-g="sar-pick"]').count()) === 0, 'SAR on the phone: no "Pick on the map" (Windy hides the map)');

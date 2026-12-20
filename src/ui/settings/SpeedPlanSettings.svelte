@@ -3,7 +3,7 @@
     What the plan keeps the ship out of.
     <Hint title="Safe speed and course plan"
         ><p>
-            What the <b>safe speed and course plan</b> (Optimise → Speed &amp; course) keeps the ship out of, using your weather limits: by changing the speed (slow down, speed up, or stop and drift until the weather
+            What the <b>safe speed and course plan</b> (Route → Speed &amp; course) keeps the ship out of, using your weather limits: by changing the speed (slow down, speed up, or stop and drift until the weather
             has passed) and, if allowed, by altering course for a while and coming back to the track.
         </p></Hint
     >

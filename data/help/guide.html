@@ -63,6 +63,32 @@
     <li>If the arrow tip sits in a dark sector, a change of course or speed that moves it out is worth considering.
         Guidance only: it does not replace your ship's stability information.</li>
 </ul></div></details>
+<details class="gd"><summary>Voyage list: several passages and port stays (ETB / ETD, weather in port)</summary><div class="gd__b"><ul>
+    <li>At the top of <b>Route → Waypoints</b>. <b>Make a voyage list from this route</b> starts it with the route on screen;
+        <b>Cut this route at its stops</b> makes one passage per port, where the route has planned stops (each stop becomes
+        the time in port). <b>Add next passage</b> starts a new one at the last port: add its waypoints on the map, open a
+        route file, or use Route → Distances → Route options.</li>
+    <li>Each passage is an ordinary route: press it in the list and the waypoints, times, the tools under the waypoints,
+        the weather table, graphs and map show that passage. The others are drawn on the map as dotted lines with their names.</li>
+    <li>The list shows each passage's ETD, ETA, distance, time, average SOG, RPM, fuel, the highest wind and SWH, and the
+        hours over your limits / with an IMO warning; and the whole voyage. Each port has its <b>ETB</b> (not set = the
+        arrival worked out) and <b>ETD</b>; the port's ETD is the next passage's ETD.</li>
+    <li>When a passage arrives after the port's ETB, a red line says by how much; <b>Move the rest by …</b> moves every
+        later port time and passage by that.</li>
+    <li><b>Weather in port</b>: the forecast at the port position between ETB and ETD (the last port: the day after arrival):
+        wind, gust, SWH, wind sea, swell, rain, tide and current. A model at the nearest sea point, not a harbour forecast;
+        the tide is above mean sea level, not chart datum, and not official tide tables. <b>Hourly, with PDF</b> opens Port weather there.</li>
+    <li><b>Get weather for all passages</b> downloads the forecast for every passage (points already downloaded are not
+        asked for again). The forecast reaches about 10–15 days; later times use the usual weather of the month (C), not a forecast.</li>
+    <li><b>Save all passages</b>: one zip with a route file per passage, in the format chosen. Check each on the ECDIS before use.</li>
+</ul></div></details>
+<details class="gd"><summary>Where the route tools are (one place for the route)</summary><div class="gd__b"><ul>
+    <li>Everything you do with the route is in <b>Route → Waypoints</b>: under the waypoint table, <b>Work on this route</b>
+        has <b>Speed &amp; course</b> (safe speed and course plan), <b>Change the track</b> (route optimisation), <b>Compare</b>
+        and <b>Departure times</b>. Press one to open it under the waypoints; press it again to close it.</li>
+    <li>Before 0.49 these were in a section of their own called <b>Optimise</b>. The simplified view shows only Compare and
+        Departure times there.</li>
+</ul></div></details>
 <details class="gd"><summary>🛟 Safe speed and course plan (change the speed, stop, or alter course for a while)</summary><div class="gd__b"><ul>
     <li>Avoids the weather <b>you</b> chose (⚙ Settings → Safe speed and course plan) using your own limits, by slowing down,
         speeding up or stopping and drifting in open water. Speeds from your RPM table only, never a barred RPM.</li>
@@ -180,10 +206,10 @@
         listed separately when much shorter (ice, season, ice class, permits and escort decide).</li>
     <li><b>Pilot stations</b>: type the pilot boarding positions (optional) and the options start and end there instead of
         at the port's listed position.</li>
-    <li><b>Map and Compare</b>: the ticked options go on the map in their own colours and into Optimise → Compare, where
+    <li><b>Map and Compare</b>: the ticked options go on the map in their own colours and into Route → Compare, where
         weather, fuel, roll and ETA are compared side by side. <b>Use as my route</b> makes one of them your route (the
         route you had is kept in Compare); then <b>Save for the ECDIS</b> (any route format), <b>Weather routing</b>
-        (Optimise → Change the track) or <b>Compare</b>.</li>
+        (Route → Change the track) or <b>Compare</b>.</li>
     <li><b>How the route is drawn</b>: the lanes only give the way (which canals, straits and capes). The route is then
         plotted again on the land map (6 nm squares): about <b>12 nm off coasts and capes</b> where there is room,
         <b>mid-channel</b> where there is not, straight legs with as few waypoints as that allows. The distance shown is
@@ -196,7 +222,7 @@
 </ul></div></details>
 <details class="gd"><summary>Opening a route by dragging it, speed for several legs, and night colours</summary><div class="gd__b"><ul>
     <li><b>Drag and drop</b> (computer): drag a route file from your folder onto the Passagewise panel. One file opens as your
-        route, the same as <b>Open route file…</b>; several files go into Optimise → Compare.</li>
+        route, the same as <b>Open route file…</b>; several files go into Route → Compare.</li>
     <li><b>Speed for each leg</b>: Route → Waypoints, the <b>SiCW</b> column (the leg arriving at that waypoint; empty = the
         default speed). To set several at once: tick the waypoints at the end of those legs, type the speed in <b>SiCW for
         ticked legs</b> and press <b>Set</b> (no tick = all legs). <b>Default</b> puts them back to the route's default speed.</li>
@@ -212,7 +238,7 @@
 <p class="pp-note"><b>Sailing speed from the wind</b> (Sailing yacht): the plugin works out the boat speed on each leg from the forecast wind and the angle to it. Without your polar it uses a generic cruising-yacht shape scaled to the hull speed (1.34 × √waterline in feet); <b>Load polar file…</b> reads your boat's polar (.pol / .txt / .csv: first line the wind speeds, then one line per wind angle). Upwind the boat tacks: the speed made good towards the waypoint is used. Optional: motor at a set speed when sailing would be slower than a set figure. Used in Route → Waypoints when the legs have their own speeds (not with a fixed ETA). An estimate: sea state, sails set and crew are not in it.</p>
 <p class="pp-note"><b>Rowing</b>: type the rowing speed as the route's speed (ocean crossings average roughly 2–3.5 kn); headwinds: plan stops with the Delay column, the Drift tab shows where you drift.</p>
 <p class="pp-note"><b>Comfort limits</b>: Settings → Weather limits → Starting points for: Ship / Sailing yacht / Rowing boat / Motor yacht fills the limits table with round figures for that kind of craft (your type is marked), with Undo. They are the plugin's own starting figures, <b>not a standard</b>: set your own from experience.</p>
-<p class="pp-note"><b>Departure times</b>: Optimise → Departure times plans the same route leaving at several times (every 3–24 h, 4–16 departures) with the forecast you have, and lists the arrival, passage time, highest wind and SWH, hours over your limits and with an IMO warning. <b>Best</b> = fewest hours over limits and warnings, then the shortest passage. <b>Use</b> sets that departure. Times beyond the forecast use the usual weather of the month (C). Planning aid only.</p></div></details>
+<p class="pp-note"><b>Departure times</b>: Route → Departure times plans the same route leaving at several times (every 3–24 h, 4–16 departures) with the forecast you have, and lists the arrival, passage time, highest wind and SWH, hours over your limits and with an IMO warning. <b>Best</b> = fewest hours over limits and warnings, then the shortest passage. <b>Use</b> sets that departure. Times beyond the forecast use the usual weather of the month (C). Planning aid only.</p></div></details>
 <details class="gd"><summary>Progress in the panel, read times, SOG and slip per waypoint, speed at different drafts</summary><div class="gd__b"><p class="pp-note"><b>Progress in the panel</b>: getting the forecast and "Read …" from Windy's map show a small card in the panel (under the Read buttons in Weather, at the top of other screens) with a Stop button, so you can keep working. While a <b>map read</b> runs, leave Windy's map, layers and time slider alone: the plugin moves them and puts them back at the end. Under the Read buttons a line says when each layer was read, in UTC, and how long ago.</p>
 <p class="pp-note"><b>Waypoint table</b>: <b>SOG exp.</b> = the speed over ground expected on the leg (speed through the water minus the weather loss plus the current, averaged over the leg). <b>SOG req.</b> = the speed over ground needed for a fixed ETA (📌), when there is one. <b>Slip</b> = (engine speed − speed through the water) ÷ engine speed; engine speed = RPM × propeller pitch. The RPM is the one you typed, else the one from your table; when a figure is missing the cell says what it needs (propeller pitch in Ship particulars, or an RPM).</p>
 <p class="pp-note"><b>Speed at different drafts</b>: a lighter ship makes more speed at the same RPM. In Settings → Speed, RPM and fuel type the mean draft your table is for, and add a <b>second table at another draft</b> (e.g. ballast: sea trial, model test or your own noon reports in good weather). The plugin then takes speed, fuel and power for each RPM between the two tables, in proportion to the present mean draft in Ship particulars. Outside the two drafts the nearer table is used as it is. With one table, no draft effect is guessed.</p></div></details>

@@ -11,6 +11,12 @@ const log = [];
 const ok = (cond, msg) => { log.push((cond ? 'PASS ' : 'FAIL ') + msg); };
 const localStoragePlace = raw => { try { const p = JSON.parse(raw); return `${p.lat.toFixed(3)},${p.lon.toFixed(3)}`; } catch { return ''; } };
 // New navigation (UI overhaul 2026-11-02): 5 sections + sub-views + Help drawer. Old tab names map onto it.
+/** Opens a tool under the waypoints (pressing the one already open would close it) */
+async function tool(page, n) {
+    const b = page.locator('[data-g="route-tools"] .g-seg button', { hasText: n });
+    if (!(await b.getAttribute('aria-checked')) || (await b.getAttribute('aria-checked')) === 'false') await b.click();
+    await page.waitForTimeout(150);
+}
 async function go(page, name) {
     const nav = n => page.locator('nav.g-nav button', { hasText: n }).click();
     const seg = n => page.locator('.g-shell > .g-seg button', { hasText: n }).click();
@@ -23,8 +29,9 @@ async function go(page, name) {
         case 'Polar': case 'Motion': await closeHelp(); await nav('Motion'); return seg('At the map time');
         case 'Weather': await closeHelp(); await nav('Weather'); return seg('Along route');
         case 'Map charts': await closeHelp(); await nav('Weather'); return seg('Map charts');
-        case 'Compare': await closeHelp(); await nav('Optimise'); return seg('Compare');
-        case 'Optimise': await closeHelp(); return nav('Optimise');
+        // owner, 2026-12-20: the Optimise tools live under the waypoints (Route → Waypoints → Work on this route)
+        case 'Compare': await closeHelp(); await nav('Route'); await seg('Waypoints'); return tool(page, 'Compare');
+        case 'Optimise': await closeHelp(); await nav('Route'); return seg('Waypoints');
         case 'Info': case 'Guide': return help('Guide');
         case 'Usage': return help('Usage');
         case 'Feedback': return help('Feedback');
@@ -72,6 +79,12 @@ async function go(page, name) {
     await page.goto(page_url);
     await page.waitForTimeout(500);
     await page.screenshot({ path: `${out}/01-empty.png` });
+    // the screens' styles come packed (scripts/css-pack.mjs, 2026-12-21): unpacked into one style element at start
+    {
+        const pz = await page.evaluate(() => { const e = document.getElementById('pz-css'); return e ? { n: e.textContent.length, rules: (e.textContent.match(/\{/g) || []).length } : null; });
+        ok(pz && pz.n > 40000 && pz.rules > 500, `screen styles unpacked at start: ${pz ? `${pz.n} characters, ${pz.rules} rules` : 'missing'}`);
+        ok(await page.evaluate(() => { const t = document.getElementById('galenea-theme'), z = document.getElementById('pz-css'); return !!t && !!z && !!(z.compareDocumentPosition(t) & Node.DOCUMENT_POSITION_FOLLOWING); }), 'the screens\' styles first, the main stylesheet after them (as before)');
+    }
     // voyage strip (UI reimagine, owner 2026-11-13): with no route it says how to start
     ok((await page.locator('.g-voy[data-state="empty"] button', { hasText: 'Open a route file' }).count()) === 1, 'voyage strip, no route: "Open a route file" is the next step');
     ok(await page.evaluate(() => ['static', 'relative'].includes(getComputedStyle(document.querySelector('.g-voy')).position)), 'voyage strip is in the normal flow of the panel (not fixed or sticky)');
@@ -264,7 +277,7 @@ async function go(page, name) {
     await page.waitForTimeout(300);
 
     // Full-size table
-    await page.locator('button', { hasText: 'Full-size table' }).click();
+    await page.locator('button', { hasText: 'Full-size table' }).first().click();
     await page.waitForTimeout(200);
     const ov = await page.locator('.pp-overlay').boundingBox();
     const ovTable = await page.locator('.pp-overlay table').boundingBox();
@@ -853,7 +866,7 @@ async function go(page, name) {
     ok(best > 3 && worst > 3, `best (green) and worst (red) marked: ${best} / ${worst}`);
     ok(/Southern option/.test(await page.locator('#pane .wrap tbody').innerText()), 'renamed route shown in the comparison');
     await page.screenshot({ path: `${out}/13-compare.png` });
-    await page.locator('#pane button', { hasText: 'Full-size table' }).click();
+    await page.locator('#pane button', { hasText: 'Full-size table' }).last().click();
     await page.screenshot({ path: `${out}/13b-compare-full.png` });
     await page.locator('.pp-overlay button', { hasText: 'Close' }).click();
 
@@ -1247,7 +1260,8 @@ async function go(page, name) {
         const cls = await page.evaluate(() => document.documentElement.classList.contains('pp-simple'));
         const accent = await page.evaluate(() => getComputedStyle(document.querySelector('.pp')).getPropertyValue('--g-accent').trim());
         ok(cls && (await page.locator('[data-g="simple-bar"]').count()) === 1 && accent === '#19b3a0', `simplified view on: band under the header, own colours (accent ${accent})`);
-        ok(!/Speed & fuel/.test(segs) && /Compare/.test(navTxt) && !/Optimise/.test(navTxt), 'simplified view: no Speed & fuel view, Optimise shows as Compare: ' + navTxt.replace(/\s+/g, ' '));
+        const toolsTxt = await page.locator('[data-g="route-tools"] .g-seg').innerText().catch(() => '');
+        ok(!/Speed & fuel/.test(segs) && /Compare/.test(toolsTxt) && /Departure times/.test(toolsTxt) && !/Speed & course|Change the track/.test(toolsTxt), 'simplified view: no Speed & fuel view; under the waypoints only Compare and Departure times: ' + toolsTxt.replace(/\s+/g, ' ') + ' | ' + navTxt.replace(/\s+/g, ' '));
         ok(fmts.length > 0 && fmts.every(f => !/RTZ|RT3|BVS|JRC|Furuno/.test(f)) && fmts.some(f => /GPX/.test(f)), 'simplified view: no ECDIS route files (' + fmts.join(', ') + ')');
         ok(!/\bRPM\b/.test(heads) && !/Slip/.test(heads) && /SOG exp/.test(heads), 'simplified view: waypoint table without RPM, 0-slip and slip');
         await page.screenshot({ path: `${out}/50-simple-route.png` });
@@ -1258,7 +1272,7 @@ async function go(page, name) {
         await page.screenshot({ path: `${out}/51-simple-settings.png` });
         await page.locator('[data-g="simple-off"]').click();
         await page.waitForTimeout(300);
-        ok(!(await page.evaluate(() => document.documentElement.classList.contains('pp-simple'))) && (await page.locator('[data-g="simple-bar"]').count()) === 0 && /Optimise/.test(await page.locator('nav.g-nav').innerText()), 'Full view button: back to the full view as it was');
+        ok(!(await page.evaluate(() => document.documentElement.classList.contains('pp-simple'))) && (await page.locator('[data-g="simple-bar"]').count()) === 0 && (await go(page, 'Route'), /Change the track/.test(await page.locator('[data-g="route-tools"]').innerText().catch(() => ''))), 'Full view button: back to the full view as it was');
         await go(page, 'Route');
         // screen languages (owner, 2026-12-17): a draft only when picked; Chinese file downloaded; back to English
         {
@@ -1280,46 +1294,47 @@ async function go(page, name) {
             const voy = await page.locator('.g-voy').innerText();
             ok(/\d+ 个表格时次被超出/.test(voy) && !/table times/.test(voy), 'sentences with figures in Chinese, figures kept: ' + (voy.match(/[^\n]*超出[^\n]*/) || [''])[0].slice(0, 60));
             await page.screenshot({ path: `${out}/55-language-zh-route.png` });
-            // English left on the Chinese screens (listed for the translators, not a check)
-            {
-                const left = await page.evaluate(() => {
-                    const out = new Set();
-                    for (const r of document.querySelectorAll('.pp, .g-fw')) {
-                        const tw = document.createTreeWalker(r, NodeFilter.SHOW_TEXT);
-                        for (let n = tw.nextNode(); n; n = tw.nextNode()) {
-                            const t = n.data.trim();
-                            if (!/[A-Za-z]{3}/.test(t) || /[\u4e00-\u9fff]/.test(t) || n.parentElement.closest('input, textarea, select, script, style')) continue;
-                            const el = n.parentElement;
-                            if (!el.offsetParent && getComputedStyle(el).position !== 'fixed') continue;
-                            out.add(JSON.stringify(t).slice(0, 90) + '   <' + el.tagName.toLowerCase() + '> ' + el.innerHTML.replace(/\s+/g, ' ').slice(0, 160));
-                        }
-                    }
-                    return [...out];
-                });
-                const all = new Set(left);
-                for (const sec of ['weather', 'snapshot', 'optimise', 'drift', 'sar', 'settings']) {
+            // English left on the Chinese and Greek screens (listed for the translators, not a check)
+            const scanLeft = async (script, file) => {
+                const all = new Set();
+                for (const sec of ['route', 'weather', 'snapshot', 'drift', 'sar', 'settings']) {
                     await page.locator(`[data-g="nav-${sec}"]`).click().catch(() => {});
                     await page.waitForTimeout(500);
-                    for (const x of await page.evaluate(() => {
+                    for (const x of await page.evaluate(src => {
+                        const re = new RegExp(src);
                         const out = [];
                         for (const r of document.querySelectorAll('.pp, .g-fw')) {
                             const tw = document.createTreeWalker(r, NodeFilter.SHOW_TEXT);
                             for (let n = tw.nextNode(); n; n = tw.nextNode()) {
                                 const t = n.data.trim();
-                                if (!/[A-Za-z]{3}/.test(t) || /[\u4e00-\u9fff]/.test(t) || n.parentElement.closest('input, textarea, select, script, style')) continue;
+                                if (!/[A-Za-z]{3}/.test(t) || re.test(t) || n.parentElement.closest('input, textarea, select, script, style')) continue;
                                 const el = n.parentElement;
                                 if (!el.offsetParent && getComputedStyle(el).position !== 'fixed') continue;
                                 out.push(JSON.stringify(t).slice(0, 90) + '   <' + el.tagName.toLowerCase() + '> ' + el.innerHTML.replace(/\s+/g, ' ').slice(0, 160));
                             }
                         }
                         return out;
-                    })) all.add(x);
+                    }, script)) all.add(x);
                 }
                 await page.locator('[data-g="nav-route"]').click();
-                left.length = 0;
-                left.push(...all);
-                fs.writeFileSync(`${out}/zh-leftovers.txt`, left.join('\n') + '\n');
-                log.push(`INFO English left on the Chinese Route screen and windows: ${left.length} texts (${out}/zh-leftovers.txt)`);
+                fs.writeFileSync(`${out}/${file}`, [...all].join('\n') + '\n');
+                log.push(`INFO English left on the screens (${file}): ${all.size} texts (${out}/${file})`);
+            };
+            await scanLeft('[\\u4e00-\\u9fff]', 'zh-leftovers.txt');
+            // Greek (draft): same scan, and the voyage sentence with figures in Greek
+            {
+                await page.locator('[data-g="nav-settings"]').click();
+                const d = page.locator('details', { has: page.locator('[data-g="set-lang"]') });
+                if (!(await d.evaluate(e => e.open))) await d.locator('summary').click();
+                await sel.selectOption('el');
+                await page.waitForTimeout(800);
+                ok(/[\u0370-\u03ff]/.test(await page.locator('.g-nav').innerText()), 'Greek (draft) picked: section names in Greek');
+                await page.locator('[data-g="nav-route"]').click();
+                await page.waitForTimeout(400);
+                const vEl = await page.locator('.g-voy').innerText();
+                ok(!/table times/.test(vEl) && /[\u0370-\u03ff]/.test(vEl), 'Greek: the voyage strip sentences in Greek, figures kept: ' + vEl.replace(/\s+/g, ' ').slice(0, 80));
+                await page.screenshot({ path: `${out}/56-language-el-route.png` });
+                await scanLeft('[\\u0370-\\u03ff]', 'el-leftovers.txt');
             }
             await page.locator('[data-g="nav-settings"]').click();
             const langDet = page.locator('details', { has: page.locator('[data-g="set-lang"]') });
@@ -1369,7 +1384,7 @@ async function go(page, name) {
             await page.waitForTimeout(150);
             // departure times
             await go(page, 'Optimise');
-            await page.locator('.g-seg__opt', { hasText: 'Departure times' }).click();
+            await tool(page, 'Departure times');
             await page.waitForTimeout(200);
             await page.locator('[data-g="dep-run"]').click();
             await page.waitForTimeout(800);
@@ -1568,7 +1583,7 @@ async function go(page, name) {
     ok((await spSet.locator('label.switch').count()) === 8, 'safe speed and course plan settings: what to avoid (6 switches), stops and course alterations');
     ok((await spSet.locator('select').count()) >= 3, 'settings: largest course alteration');
     await go(page, 'Optimise');
-    await page.locator('.g-shell > .g-seg button', { hasText: 'Speed & course' }).click();
+    await tool(page, 'Speed & course');
     const tSp = Date.now();
     await page.locator('button', { hasText: 'Work out a safe speed and course plan' }).click();
     await page.waitForSelector('table.segs tbody tr', { timeout: 120000 });
@@ -1626,7 +1641,7 @@ async function go(page, name) {
         await spE.locator('table.barred tbody tr').last().locator('button[title="Remove"]').click();
     }
     await go(page, 'Optimise');
-    await page.locator('.g-shell > .g-seg button', { hasText: 'Change the track' }).click();
+    await tool(page, 'Change the track');
 
     // roll mark for the optimiser's roll check (step 4)
     const markIn = (await settings('Roll and pitch estimate')).locator('label', { hasText: 'Mark roll above' }).locator('input');
@@ -1636,23 +1651,23 @@ async function go(page, name) {
     const wpBefore = await page.evaluate(() => JSON.parse(localStorage.getItem('windy-plugin-passage-plan:v1')).route.waypoints.length);
     const tOpt = Date.now();
     await page.locator('button', { hasText: 'Optimise route' }).click();
-    await page.waitForSelector('#pane table tbody tr:nth-child(5)', { timeout: 120000 });
-    const optRows = await page.locator('#pane table tbody tr').allInnerTexts();
+    await page.waitForSelector('[data-g="route-tool-body"] table tbody tr:nth-child(5)', { timeout: 120000 });
+    const optRows = await page.locator('[data-g="route-tool-body"] table tbody tr').allInnerTexts();
     ok(optRows.length === 5 && /Your route/.test(optRows[0]) && /great circles/.test(optRows[2]) && /rhumb lines/.test(optRows[3]) && /composite/.test(optRows[4]), `optimiser: your route + optimised, GC, RL, composite versions (${((Date.now() - tOpt) / 1000).toFixed(1)} s)`);
     const optTxt = await page.locator('#pane').innerText();
     ok(/Roll estimate stays under your mark \(3°\)|were avoided|remains in \d+ place|Keeping out of every place with roll above/.test(optTxt), 'optimiser checks the roll against your mark: ' + ((optTxt.match(/(Roll estimate stays[^.]*|Places with roll above[^.]*|Roll above your mark[^.]*|Keeping out of every place[^.]*)\./) || [''])[0]));
     ok(/Weather data: .*forecast points over the search area/.test(optTxt), 'optimiser shows the forecast run and fetch time');
     ok((await page.locator('.leaflet-overlay-pane path[stroke-dasharray]').count()) >= 3, 'optimised versions drawn on the map (dashed)');
     ok(/\d+ \/ \d+\.\d/.test(optRows[1]), 'optimiser shows the largest roll / pitch estimate per version');
-    await page.locator('button', { hasText: 'Full-size table' }).click();
+    await page.locator('button', { hasText: 'Full-size table' }).last().click();
     ok((await page.locator('.pp-overlay table tbody tr').count()) === 5, 'optimiser full-size table');
     await page.screenshot({ path: `${out}/18b-optimise-full.png` });
     await page.locator('.pp-overlay button', { hasText: 'Close' }).click();
     await page.screenshot({ path: `${out}/18-optimise.png` });
-    await page.locator('#pane table tbody tr').nth(1).locator('button', { hasText: 'Use' }).click();
+    await page.locator('[data-g="route-tool-body"] table tbody tr').nth(1).locator('button', { hasText: 'Use' }).click();
     await page.waitForTimeout(800);
     const wpAfter = await page.evaluate(() => JSON.parse(localStorage.getItem('windy-plugin-passage-plan:v1')).route.waypoints.length);
-    ok(wpAfter !== wpBefore || /taken/.test(await page.locator('#pane table tbody tr').nth(1).getAttribute('class')), `optimised route taken into the route (${wpBefore} → ${wpAfter} waypoints)`);
+    ok(wpAfter !== wpBefore || /taken/.test(await page.locator('[data-g="route-tool-body"] table tbody tr').nth(1).getAttribute('class')), `optimised route taken into the route (${wpBefore} → ${wpAfter} waypoints)`);
 
     // Exports
     await go(page, 'Route');
@@ -2148,7 +2163,7 @@ async function go(page, name) {
         // a route change: the weather follows by itself, only the changed legs are fetched
         const before = counts.marine;
         await go(page, 'Route');
-        const lastLat = page.locator('.tablewrap tbody tr').last().locator('input.pos').first();
+        const lastLat = page.locator('.tablewrap').first().locator('tbody tr').last().locator('input.pos').first();
         const oldLat = await lastLat.inputValue();
         await lastLat.fill(oldLat.replace(/^(\d+)/, m => String(Math.min(80, Number(m) + 1)).padStart(m.length, '0')));
         await lastLat.press('Enter');
@@ -2167,7 +2182,7 @@ async function go(page, name) {
         // a small nudge of a waypoint: nothing is downloaded at all
         const before2 = counts.marine;
         await go(page, 'Route');
-        const lastLon = page.locator('.tablewrap tbody tr').last().locator('input.pos').nth(1);
+        const lastLon = page.locator('.tablewrap').first().locator('tbody tr').last().locator('input.pos').nth(1);
         const oldLon = await lastLon.inputValue();
         await lastLon.fill(oldLon.replace(/(\d+)\.(\d)/, (m, a, b) => `${a}.${(Number(b) + 3) % 10}`));
         await lastLon.press('Enter');
@@ -2624,7 +2639,7 @@ async function go(page, name) {
         ok(/Singapore pilot – Rotterdam \(Shortest\)/.test(wps.name) && wps.waypoints.length >= 5 && /Singapore pilot/.test(wps.waypoints[0].name) && (await page.locator('[data-g="route-options-next"] button').count()) === 3, `Route options: "Use as my route" makes the route (${wps.name}, ${wps.waypoints.length} waypoints) and offers save / weather routing / compare`);
         await page.locator('[data-g="route-options-next"] button', { hasText: 'Weather routing' }).click();
         await page.waitForTimeout(400);
-        ok((await page.locator('.g-shell > .g-seg button.is-on').innerText().catch(() => '')).includes('Change the track'), 'Route options: "Weather routing" opens Optimise → Change the track');
+        ok((await page.locator('[data-g="route-tools"] .g-seg button.is-on').innerText().catch(() => '')).includes('Change the track'), 'Route options: "Weather routing" opens Route → Change the track (under the waypoints)');
     }
 
     // Speed for several legs, a route file dropped on the panel, night colours (owner, 2026-12-08)
@@ -2779,6 +2794,79 @@ async function go(page, name) {
         ok((await page.locator('[data-g="ruler-bar"]').count()) === 0 && (await page.locator('.pp-ruler-lbl').count()) === 0, 'Clear takes the ruler off the map');
         await page.locator('[data-g="ruler-bar"] button[data-act="RL"]').click().catch(() => {});
         await page.evaluate(() => localStorage.setItem('windy-plugin-passage-plan:rulerMode', 'RL'));
+    }
+
+    // Voyage list (owner, 2026-12-20: "multiple routes ... each with their own eta etd ... weather for the port ... ETB and ETD")
+    {
+        await go(page, 'Route');
+        const wpRows = page.locator('.g-card:not(.vy) .tablewrap tbody tr');
+        const stopBox = wpRows.nth(1).locator('input[title="Stop (drift) at this waypoint"]');
+        if (!(await stopBox.isChecked())) await stopBox.check();
+        await page.waitForTimeout(300);
+        const nWp = await wpRows.count();
+        // an ETD, so the passages and ports have times
+        const etdField = page.locator('.g-card:not(.vy) .field', { hasText: 'ETD at WP1' }).locator('.dtf__value');
+        if (/Not set/.test(await etdField.innerText())) {
+            await etdField.click();
+            await page.locator('.g-card:not(.vy) .dtf__pop button', { hasText: 'Now' }).click();
+            await page.locator('.g-card:not(.vy) .dtf__pop .dtf__ok').click();
+            await page.waitForTimeout(300);
+        }
+        ok((await page.locator('[data-g="voyage-split"]').count()) === 1, 'voyage list: "Cut this route at its stops" offered for a route with a stop');
+        await page.locator('[data-g="voyage-split"]').click();
+        await page.waitForTimeout(500);
+        const psg = page.locator('[data-g="voyage-passage"]');
+        ok((await psg.count()) === 2 && (await page.locator('[data-g="voyage-port"]').count()) === 2, `cut at the stop: 2 passages and 2 ports (${await psg.count()})`);
+        ok((await wpRows.count()) === 2, `passage 1 on screen: its 2 waypoints in the table (route had ${nWp})`);
+        const row1 = await psg.nth(0).innerText();
+        const row2 = await psg.nth(1).innerText();
+        const port1 = await page.locator('[data-g="voyage-port"]').nth(0).innerText();
+        ok(/\d\d \w{3} \d\d:\d\d/.test(row1) && /\d+/.test(row2) && /in port 06h 00m/.test(port1), 'each passage with ETD / ETA, the port with 6 h in port: ' + port1.replace(/\s+/g, ' ').slice(0, 80));
+        const etdPort = (port1.match(/(\d\d \w{3} \d\d:\d\d)/g) || [])[1];
+        ok(etdPort && row2.includes(etdPort), `the port's ETD is the next passage's ETD (${etdPort})`);
+        await page.screenshot({ path: `${out}/57-voyage-list.png` });
+        // passage 2 on screen; passage 1 drawn on the map, dotted, with its name
+        await psg.nth(1).click();
+        await page.waitForTimeout(500);
+        const rName = await page.locator('.g-card:not(.vy) label', { hasText: 'Route name' }).locator('input').inputValue();
+        ok(/ to /.test(rName) && (await wpRows.count()) === nWp - 1 && (await psg.nth(1).evaluate(e => e.classList.contains('on'))), `passage 2 opened in the Route tab ("${rName}", ${await wpRows.count()} waypoints)`);
+        const labels = await page.locator('.pp-cmp-label').allInnerTexts();
+        ok(labels.some(t => / to /.test(t)), 'the other passage is drawn on the map with its name: ' + labels.join(', ').slice(0, 80));
+        // the port's ETB one day earlier: late by 24 h, "Move the rest" moves passage 2
+        await page.locator('[data-g="voyage-port"]').nth(0).locator('.dtf__value').first().click();
+        await page.locator('.vy .dtf__pop button', { hasText: '−1 day' }).click();
+        await page.locator('.vy .dtf__pop .dtf__ok').click();
+        await page.waitForTimeout(400);
+        const lateTxt = await page.locator('[data-g="voyage-port"]').nth(0).innerText();
+        ok(/Arrives 24\.0 h after the ETB/.test(lateTxt), 'ETB before the arrival: "Arrives 24.0 h after the ETB" in red');
+        const etd2a = ((await psg.nth(1).innerText()).match(/\d\d \w{3} \d\d:\d\d/) || [''])[0];
+        await page.locator('[data-g="voyage-port"]').nth(0).locator('button', { hasText: 'Move the rest by +24.0 h' }).click();
+        await page.waitForTimeout(500);
+        const etd2b = ((await psg.nth(1).innerText()).match(/\d\d \w{3} \d\d:\d\d/) || [''])[0];
+        ok(etd2a !== etd2b && etd2a.slice(-5) === etd2b.slice(-5), `"Move the rest" moves passage 2 by a day (${etd2a} → ${etd2b})`);
+        // port weather for the stay
+        await page.locator('[data-g="voyage-port-wx"]').nth(0).click();
+        await page.waitForSelector('[data-g="voyage-stay-table"], .vy tr.stay .bad', { timeout: 30000 }).catch(() => {});
+        const stayTxt = await page.locator('.vy tr.stay').first().innerText().catch(() => '');
+        ok(/wind up to \d+ kn/.test(stayTxt) || /beyond the forecast/.test(stayTxt), 'weather in port between ETB and ETD: ' + stayTxt.replace(/\s+/g, ' ').slice(0, 110));
+        await page.screenshot({ path: `${out}/58-voyage-port-weather.png` });
+        // weather for every passage, then all passages saved in one zip
+        await page.locator('[data-g="voyage-wx"]').click();
+        await page.waitForFunction(() => /Weather for every passage|Stopped|Could not/.test(document.querySelector('.vy')?.innerText || ''), null, { timeout: 120000 }).catch(() => {});
+        ok(/Weather for every passage: \d+ new forecast points/.test(await page.locator('.vy').innerText()), 'Get weather for all passages: done');
+        const [zdl] = await Promise.all([page.waitForEvent('download'), page.locator('[data-g="voyage-save"]').click()]);
+        const zp = path.join(out, zdl.suggestedFilename());
+        await zdl.saveAs(zp);
+        const zfiles = Object.keys(require('fflate').unzipSync(new Uint8Array(fs.readFileSync(zp))));
+        ok(zfiles.length === 2 && zfiles.every(f => /^0[12]-.*\.rtz$/.test(f)), 'Save all passages: one zip, an RTZ per passage: ' + zfiles.join(', '));
+        // add a passage from the last port, then close the list (the passage on screen stays)
+        await page.locator('[data-g="voyage-add"]').click();
+        await page.waitForTimeout(400);
+        ok((await psg.count()) === 3 && (await wpRows.count()) === 1, 'Add next passage: a third passage, starting with one waypoint at the last port');
+        await page.locator('[data-g="voyage-close"]').click();
+        await page.locator('[data-g="voyage-ask"] button', { hasText: 'Yes' }).click();
+        await page.waitForTimeout(300);
+        ok((await psg.count()) === 0 && (await page.locator('[data-g="voyage-start"]').count()) === 1, 'Close the list: back to one route');
     }
 
     // Updates: newer version found, one-click install through Windy, or the manual steps
