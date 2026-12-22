@@ -34,6 +34,7 @@
 </div>
 <div class="pp-note g-hl"><button class="pp-btn small" on:click={loadLinesForView}>Load lines for this map view</button> up to about 300 points; load again after moving the map. <Hint title="Lines of equal wave height"><p>Lines for the wave type <b>Windy is showing</b> come from Windy's own map data (fine, drawn by themselves). Lines for the
     others need forecast points over the map you see (up to about 300 points; load again after moving the map). Sea from points is worked out from SWH and the swells.</p></Hint></div>
+{#if $work?.inline && $work.title.startsWith('Wave chart')}<InlineWork job={$work} />{/if}
 {#if $waveChartStatus}<p class="pp-note">{$waveChartStatus}</p>{/if}
 <div class="pp-note g-hl">Windy's colours come back when the plugin closes. <Hint title="Using the wave chart"><p>Pick the layer on Windy's map (or the <b>SWH / Sea / Swell 1 / Swell 2</b> buttons in the Weather tab). The colours are Windy's own
     picture with your colour scale; the lines are the plugin's, from ECMWF-WAM forecast points (coarser). Windy's colours are
@@ -43,6 +44,8 @@
     import Hint from './base/Hint.svelte';
     import { bandColor, PALETTES, WAVE_LINES, type Palette, type WaveLayer } from '../lib/waveColors';
     import { loadLinesForView, waveChartStatus, waveColors } from '../windy/waveChart';
+    import InlineWork from './InlineWork.svelte';
+    import { work } from '../state';
 
     const strip = (p: Palette) => Array.from({ length: 10 }, (_, i) => `rgb(${bandColor(p, i, 10).slice(0, 3).join(',')})`);
     function setMin(k: WaveLayer, e: Event) {

@@ -51,7 +51,7 @@
     {#if dragDepth > 0}
         <div class="g-drop" data-g="drop-banner"><Icon name="folder" size={16} /> Drop the route file here: one file opens as your route, several go into Route → Compare</div>
     {/if}
-    {#if $work?.inline && (tab !== 'weather' || help)}<InlineWork job={$work} />{/if}
+    {#if $work?.inline && (tab !== 'weather' || help) && !$work.title.includes('chart:')}<InlineWork job={$work} />{/if}
     {#if $dropNote}
         <p class="g-status{$dropNote.warn ? ' g-status--warn' : ''}" data-g="drop-note">{$dropNote.text} <button class="g-btn g-btn--s g-btn--ghost" on:click={() => dropNote.set(null)} aria-label="Close">✕</button></p>
     {/if}

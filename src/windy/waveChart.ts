@@ -134,7 +134,8 @@ export async function loadLinesForView(): Promise<void> {
         }
     }
     const signal = { cancelled: false };
-    workStart('Wave chart: forecast over the map', ['Wave forecast points'], signal);
+    // in the panel under the button (owner, 2026-12-22: "why this update window is coming"): it only downloads, Windy's map is not moved
+    workStart('Wave chart: forecast over the map', ['Wave forecast points'], signal, true);
     try {
         const res = await runLimited(
             jobs.map(j => () => fetchSeries(j.lat, wrap(j.lon), 3)),

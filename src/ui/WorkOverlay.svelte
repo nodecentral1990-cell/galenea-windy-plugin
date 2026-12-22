@@ -11,10 +11,14 @@
             </div>
         {/each}
         {#if job.paused}<p class="wo__paused">⏸ {job.paused}</p>{/if}
-        <p class="wo__note">
-            <b>Please wait and don't click on the map, change layers or move the time slider</b> until this
-            finishes: the plugin is moving Windy's time and layers itself. Your layer and time are put back at the end.
-        </p>
+        {#if reads}
+            <p class="wo__note">
+                <b>Please wait and don't click on the map, change layers or move the time slider</b> until this
+                finishes: the plugin is moving Windy's time and layers itself. Your layer and time are put back at the end.
+            </p>
+        {:else}
+            <p class="wo__note">Working it out from the forecast; this closes by itself when done.</p>
+        {/if}
         <button class="pp-btn" on:click={() => (job.signal.cancelled = true)}>Stop</button>
     </div>
 </div>
@@ -23,6 +27,8 @@
     import type { Work } from '../state';
 
     export let job: Work;
+    /** only jobs that read Windy's own map move its time and layers (owner, 2026-12-22) */
+    $: reads = /Windy's map|currents|visibility|wind sea|100 m wind/i.test(job.title + ' ' + job.steps.map(s => s.label).join(' '));
 
     function toBody(node: HTMLElement) {
         document.body.appendChild(node);

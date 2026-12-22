@@ -1097,7 +1097,10 @@ async function go(page, name) {
     // Roll step 2: roll lines over the normal map (2°, 4°, 6°… light → dark red), follows the time slider
     await go(page, 'Map charts');
     const tRoll = Date.now();
+    await page.evaluate(() => { window.__wo = 0; window.__woObs?.disconnect(); window.__woObs = new MutationObserver(() => { if (document.querySelector('.wo')) window.__wo++; }); window.__woObs.observe(document.body, { childList: true, subtree: true }); });
     await page.locator('button', { hasText: 'Roll lines for this view' }).click();
+    await page.waitForSelector('.wo, .iw', { state: 'detached', timeout: 120000 }).catch(() => {});
+    ok((await page.evaluate(() => window.__wo)) === 0, 'roll chart lines: never a window over the map (progress in the panel)');
     await page.waitForFunction(() => { const l = document.querySelector('.pp-roll-legend'); return l && /Roll chart/.test(l.textContent) && !/Working out/.test(l.textContent); }, null, { timeout: 120000 });
     const rk = await page.locator('.pp-roll-legend').innerText();
     ok((await page.locator('.pp-roll-legend .g-fw__min').count()) === 1 && (await page.locator('.pp-roll-legend .g-fw__reset').count()) === 1 && (await page.locator('.pp-roll-legend .g-fw__close').count()) === 1, 'roll chart key: minimise, original size, close');
@@ -1494,7 +1497,15 @@ async function go(page, name) {
     ok(grad2[2][0] === 3 && Math.abs(grad2[3][0] - 3.5) < 0.01, 'minimum 3 m and 0.5 m steps applied to Windy\'s colours');
     ok(grad2[2][1][2] > grad2[2][1][0], 'Blues palette chosen');
     await page.evaluate(() => window.__map.setView([22, -36], 5, { animate: false }));
+    // owner, 2026-12-22 ("why this update window is coming"): progress under the button, no window over the map
+    const watchWo = () => page.evaluate(() => { window.__wo = 0; window.__iw = ''; window.__woObs?.disconnect(); window.__woObs = new MutationObserver(() => { if (document.querySelector('.wo')) window.__wo++; const iw = document.querySelector('.iw'); if (iw) window.__iw = iw.textContent; }); window.__woObs.observe(document.body, { childList: true, subtree: true }); });
+    await watchWo();
     await wcSec.locator('button', { hasText: 'Load lines for this map view' }).click();
+    await page.waitForSelector('.wo, .iw', { state: 'detached', timeout: 120000 }).catch(() => {});
+    {
+        const r = await page.evaluate(() => ({ wo: window.__wo, iw: window.__iw }));
+        ok(r.wo === 0 && /Wave chart/.test(r.iw), `wave chart lines: progress in the panel, never a window over the map (${JSON.stringify(r).slice(0, 90)})`);
+    }
     await page.waitForSelector('.wo, .iw', { state: 'detached', timeout: 120000 }).catch(() => {});
     await page.waitForTimeout(600);
     const isoN = await page.locator('.pp-iso-label').count();
@@ -2754,7 +2765,7 @@ async function go(page, name) {
         const mb = await page.locator('.pp-menu').boundingBox().catch(() => null);
         // left of the mouse, or (no room on the left) to the right of Windy's menu (about 190 px wide)
         ok(!!mb && water && (mb.x + mb.width <= water.x || mb.x >= water.x + 200), `right-click: our menu beside Windy's, never under it (menu ${mb ? Math.round(mb.x) : '?'}–${mb ? Math.round(mb.x + mb.width) : '?'} px, mouse at ${water ? Math.round(water.x) : '?'} px)`);
-        ok((await page.locator('.pp-menu__item', { hasText: 'Measure distance from here (ruler)' }).count()) === 1 && (await page.locator('.pp-menu__item', { hasText: 'Copy this position' }).count()) === 1, 'right-click menu: ruler and copy position');
+        ok((await page.locator('.pp-menu__item', { hasText: 'Measure distance from here (divider)' }).count()) === 1 && (await page.locator('.pp-menu__item', { hasText: 'Copy this position' }).count()) === 1, 'right-click menu: ruler and copy position');
         await page.keyboard.press('Escape');
         const mid = { x: mapBox.x + mapBox.width * 0.6, y: mapBox.y + mapBox.height * 0.35 };
         await page.mouse.click(mid.x, mid.y, { button: 'right' });
@@ -2765,7 +2776,7 @@ async function go(page, name) {
         if (water) await page.mouse.click(water.x, water.y, { button: 'right' });
         await page.waitForTimeout(300);
         await page.screenshot({ path: `${out}/69-rightclick.png` });
-        await page.locator('.pp-menu__item', { hasText: 'Measure distance from here (ruler)' }).click();
+        await page.locator('.pp-menu__item', { hasText: 'Measure distance from here (divider)' }).click();
         await page.waitForTimeout(200);
         await page.evaluate(() => ((window).__pickerOpens = 0));
         const wpBefore = await page.evaluate(() => JSON.parse(localStorage.getItem('windy-plugin-passage-plan:v1')).route.waypoints.length);
@@ -2785,10 +2796,31 @@ async function go(page, name) {
         const labels = await page.locator('.pp-ruler-lbl').count();
         ok(/nm$/.test(rl) && /nm$/.test(gc) && parseFloat(gc) < parseFloat(rl) && labels >= 2 && !(await page.locator('.pp-ruler-lbl', { hasText: '0.00 nm' }).count()), `ruler: two legs, distance on each leg, total RL ${rl} → GC ${gc} (great circle shorter), no 0.00 nm leg`);
         ok(wpAfter === wpBefore && (await page.evaluate(() => (window).__pickerOpens || 0)) === 0, 'ruler clicks never add waypoints or open Windy\'s flag');
+        ok(/Divider/.test(await page.locator('[data-g="ruler-bar"]').innerText()), 'the ruler is called Divider on screen');
+        // owner, 2026-12-22: double-click ends the plotting (no double point, no zoom); points move by dragging; right-click deletes
+        const p3 = { x: mapBox.x + mapBox.width * 0.62, y: mapBox.y + mapBox.height * 0.7 };
+        const z0 = await page.evaluate(() => window.__map.getZoom());
+        await page.mouse.move(p3.x, p3.y, { steps: 4 });
+        await page.mouse.dblclick(p3.x, p3.y);
+        await page.waitForTimeout(500);
+        const nPts = await page.locator('.pp-ruler-pt').count();
+        ok((await page.locator('[data-g="ruler-bar"] button[data-act="done"]').count()) === 0 && nPts === 4 && (await page.evaluate(() => window.__map.getZoom())) === z0, `double-click ends the divider: ${nPts} points (no double point), map not zoomed`);
+        const tot0 = parseFloat(await page.locator('[data-g="ruler-total"]').innerText());
+        await page.mouse.move(p2.x, p2.y, { steps: 3 });
+        await page.mouse.down();
+        await page.mouse.move(p2.x + 60, p2.y - 70, { steps: 8 });
+        await page.mouse.up();
+        await page.waitForTimeout(400);
+        const tot1 = parseFloat(await page.locator('[data-g="ruler-total"]').innerText());
+        ok(tot1 !== tot0 && (await page.locator('.pp-ruler-pt').count()) === 4 && wpAfter === (await page.evaluate(() => JSON.parse(localStorage.getItem('windy-plugin-passage-plan:v1')).route.waypoints.length)), `a divider point moves by dragging after plotting (total ${tot0} → ${tot1} nm), no waypoint added`);
         await page.screenshot({ path: `${out}/70-ruler.png` });
-        await page.keyboard.press('Escape');
-        await page.waitForTimeout(200);
-        ok((await page.locator('[data-g="ruler-bar"]').count()) === 1 && (await page.locator('[data-g="ruler-bar"] button[data-act="done"]').count()) === 0, 'Esc stops the ruler; the line stays to read');
+        await page.mouse.click(p3.x, p3.y, { button: 'right' });
+        await page.waitForTimeout(300);
+        const dmenu = await page.locator('.pp-menu').innerText().catch(() => '');
+        await page.locator('.pp-menu__item', { hasText: 'Delete this point' }).click().catch(() => {});
+        await page.waitForTimeout(300);
+        const tot2 = parseFloat(await page.locator('[data-g="ruler-total"]').innerText());
+        ok(/Divider point 4/.test(dmenu) && (await page.locator('.pp-ruler-pt').count()) === 3 && tot2 < tot1, `right-click on a divider point: Delete this point (${dmenu.replace(/\s+/g, ' ').slice(0, 70)}; total ${tot1} → ${tot2} nm)`);
         await page.locator('[data-g="ruler-bar"] button[data-act="clear"]').click();
         await page.waitForTimeout(200);
         ok((await page.locator('[data-g="ruler-bar"]').count()) === 0 && (await page.locator('.pp-ruler-lbl').count()) === 0, 'Clear takes the ruler off the map');

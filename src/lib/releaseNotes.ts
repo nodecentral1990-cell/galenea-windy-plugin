@@ -12,6 +12,14 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
     {
+        version: '0.49.1',
+        date: '2026-12-22',
+        notes: [
+            'Wave and roll chart lines: the progress now shows in the panel under the button, not in a window over the map.',
+            'The ruler is now called Divider: drag its points to move them (also after plotting), double-click to end the plotting, right-click a point to delete it.',
+        ],
+    },
+    {
         version: '0.49.0',
         date: '2026-12-20',
         notes: [

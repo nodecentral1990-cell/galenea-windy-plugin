@@ -224,7 +224,7 @@
                         { label: sel.includes(uid) ? 'Unselect' : 'Add to selection', action: () => selectWp(uid, true) },
                         { label: `Port weather at WP${i + 1}`, action: () => placeHere(r.waypoints[i].lat, r.waypoints[i].lon, 'port') },
                         { label: `Tides at WP${i + 1}`, action: () => placeHere(r.waypoints[i].lat, r.waypoints[i].lon, 'tides') },
-                        { label: `Measure distance from WP${i + 1} (ruler)`, action: () => startRuler(r.waypoints[i].lat, r.waypoints[i].lon) },
+                        { label: `Measure distance from WP${i + 1} (divider)`, action: () => startRuler(r.waypoints[i].lat, r.waypoints[i].lon) },
                     ];
                     openMenu(x, y, `WP${i + 1}${r.waypoints[i].name ? ' · ' + r.waypoints[i].name : ''}`, items);
                 },
@@ -235,7 +235,7 @@
                         `Leg WP${beforeIndex} → WP${beforeIndex + 1}`,
                         [
                             { label: 'Insert waypoint here', action: () => insertWaypoint(beforeIndex, lat, lon) },
-                            { label: 'Measure distance from here (ruler)', action: () => startRuler(lat, lon) },
+                            { label: 'Measure distance from here (divider)', action: () => startRuler(lat, lon) },
                             { label: 'Copy this position', action: () => copyPos(lat, lon) },
                         ],
                         { besideWindy: true },
@@ -248,9 +248,9 @@
                         { label: 'Add waypoint here (at the end of the route)', action: () => appendWaypoint(lat, lon) },
                         { label: 'SAR datum here', action: () => sarDatumHere(lat, lon) },
                         // owner, 2026-12-10: "add more function to it ... a free hand rular - with option of gc or rl"
-                        { label: 'Measure distance from here (ruler)', action: () => startRuler(lat, lon) },
+                        { label: 'Measure distance from here (divider)', action: () => startRuler(lat, lon) },
                         { label: 'Copy this position', action: () => copyPos(lat, lon) },
-                        ...(get(ruler).pts.length ? [{ label: 'Clear the ruler', action: () => clearRuler() }] : []),
+                        ...(get(ruler).pts.length ? [{ label: 'Clear the divider', action: () => clearRuler() }] : []),
                         // owner, 2026-12-06: take the SAR pattern off the map from the map itself (panel open or closed)
                         ...(get(sarState).shown && get(sarResult) ? [{ label: 'Hide the SAR search pattern', action: () => hideSarPattern() }] : []),
                     ], { besideWindy: true });

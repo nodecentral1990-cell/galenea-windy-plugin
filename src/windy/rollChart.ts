@@ -92,7 +92,8 @@ export async function rollLinesForView(quantity?: ChartQuantity): Promise<void> 
     }
     notice = '';
     const signal = { cancelled: false };
-    workStart('Roll chart: forecast over the map', ['Wave forecast points'], signal);
+    // in the panel under the button (owner, 2026-12-22): it only downloads, Windy's map is not moved
+    workStart('Roll chart: forecast over the map', ['Wave forecast points'], signal, true);
     try {
         const res = await runLimited(
             jobs.map(j => () => fetchSeries(j.lat, wrap(j.lon), 3)),

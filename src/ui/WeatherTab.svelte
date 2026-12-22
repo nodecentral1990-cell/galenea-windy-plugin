@@ -29,6 +29,7 @@
         <span class="wx-gear"><Gear host="wx-roll" line chips={[{ id: 'motion', part: 'chart', label: 'Roll chart' }, { id: 'motion', part: 'marks', label: 'Roll and pitch marks' }]} /></span>
     </div>
     <SettingsFold host="wx-roll" />
+    {#if $work?.inline && $work.title.includes('chart:')}<InlineWork job={$work} />{/if}
     {#if $rollChartStatus}<div class="g-status">{$rollChartStatus}</div>{/if}
     <div class="g-row wavechart">
         <span class="wx-lbl">Charts</span>
@@ -134,7 +135,7 @@
             <button class="pp-btn pp-btn--ghost small" disabled={$weatherBusy} on:click={() => readLayer('visibility')} title="Experimental: same with the visibility layer">Read visibility (exp.)</button>
             <button class="pp-btn pp-btn--ghost small" disabled={$weatherBusy} on:click={() => readLayer('wind100')} title="Experimental: same with the 100 m wind layer">Read 100 m wind (exp.)</button>
         </div>
-        {#if $work?.inline && $work.title.includes('map')}<InlineWork job={$work} />{/if}
+        {#if $work?.inline && $work.title.includes('map') && !$work.title.includes('chart:')}<InlineWork job={$work} />{/if}
         {#if Object.keys($layerReadAt).length}
             <p class="wx-readat" data-g="layer-read-at">
                 {#each Object.entries($layerReadAt) as [k, r], n}{n ? ' · ' : ''}{kindLabel(k)} read {fmtTime(r.at)} UTC (<b>{ago(r.at, nowTick)}</b>, <span title="Times read / times asked">{r.n}/{r.of}</span>){/each}
