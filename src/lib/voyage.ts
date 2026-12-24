@@ -121,5 +121,20 @@ export function shiftFrom(v: Voyage, j: number, ms0: number): Voyage {
     return { ...v, stays, passages };
 }
 
+/** Take out port j (between passage j and j + 1): the two passages become one; the port stays as an ordinary waypoint */
+export function mergeAtPort(v: Voyage, j: number): Voyage {
+    const a = v.passages[j];
+    const b = v.passages[j + 1];
+    if (!a || !b) return v;
+    const wps = [...copy(a.waypoints), ...copy(b.waypoints.slice(1))];
+    const first = wps[0]?.name || 'WP1';
+    const last = wps[wps.length - 1]?.name || `WP${wps.length}`;
+    const joined: Route = { ...copy(b), waypoints: wps, etd: a.etd, name: `${first} to ${last}` };
+    const passages = [...v.passages.slice(0, j), joined, ...v.passages.slice(j + 2)];
+    const stays = v.stays.filter((_, i) => i !== j);
+    const active = v.active > j ? v.active - 1 : v.active;
+    return { ...v, passages, stays, active };
+}
+
 /** Hours between two times, or null */
 export const hoursBetween = (a: number | null, b: number | null): number | null => (a != null && b != null ? (b - a) / HOUR : null);

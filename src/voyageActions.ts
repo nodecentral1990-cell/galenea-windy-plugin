@@ -4,7 +4,7 @@
 import { get } from 'svelte/store';
 
 import { computePlan, type Route } from './lib/model';
-import { chainTimes, nextPassage, shiftFrom, splitAtStops, voyageFromRoute, type PortStay, type Voyage } from './lib/voyage';
+import { chainTimes, mergeAtPort, nextPassage, shiftFrom, splitAtStops, voyageFromRoute, type PortStay, type Voyage } from './lib/voyage';
 import { logEvent } from './lib/activityLog';
 import { replaceRoute } from './routeHistory';
 import { route, selectedUids, syncVoyage, vessel, voyage } from './state';
@@ -61,6 +61,18 @@ export function removePassage(j: number): void {
     voyage.set({ ...v, passages, stays, active });
     if (v.active === j) openPassage(active);
     logEvent('voyage', `Passage ${j + 1} removed`);
+}
+
+/** Take out port j between two passages (owner, 2026-12-24: "cross button to delete a passage or port entry"): they join */
+export function removePort(j: number): void {
+    syncVoyage();
+    const v = get(voyage);
+    if (!v || j >= v.passages.length - 1) return;
+    const was = v.active;
+    const m = mergeAtPort(v, j);
+    voyage.set(m);
+    if (was === j || was === j + 1) replaceRoute(JSON.parse(JSON.stringify(m.passages[m.active])) as Route);
+    logEvent('voyage', `Port ${j + 1} taken out: passages ${j + 1} and ${j + 2} joined`);
 }
 
 /** Port i's name or times; its ETD is also the next passage's ETD */

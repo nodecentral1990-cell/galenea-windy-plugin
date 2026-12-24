@@ -2895,10 +2895,41 @@ async function go(page, name) {
         await page.locator('[data-g="voyage-add"]').click();
         await page.waitForTimeout(400);
         ok((await psg.count()) === 3 && (await wpRows.count()) === 1, 'Add next passage: a third passage, starting with one waypoint at the last port');
+        // owner, 2026-12-24: full-size table in its own window, resizable from every edge and corner; ✕ on passages and ports
+        await page.locator('[data-g="voyage-full"]').click();
+        await page.waitForTimeout(400);
+        const win = page.locator('.pp-overlay', { has: page.locator('[data-g="voyage-window"]') });
+        const inWin = await win.locator('[data-g="voyage-passage"]').count();
+        const grips = await win.locator('.g-fw__grip').count();
+        ok(inWin === 3 && grips === 8 && (await page.locator('.vy [data-g="voyage-in-window"]').count()) === 1, `Full-size table: the voyage table in its own window (${inWin} passages), 8 resize handles (${grips})`);
+        const wb0 = await win.boundingBox();
+        const corner = win.locator('.g-fw__grip--c');
+        const cb = await corner.boundingBox();
+        await page.mouse.move(cb.x + cb.width / 2, cb.y + cb.height / 2);
+        await page.mouse.down();
+        await page.mouse.move(cb.x - 120, cb.y - 80, { steps: 6 });
+        await page.mouse.up();
+        await page.waitForTimeout(300);
+        const wb1 = await win.boundingBox();
+        ok(wb1.width < wb0.width - 60 && wb1.height < wb0.height - 40, `the voyage window resizes from its corner (${Math.round(wb0.width)}×${Math.round(wb0.height)} → ${Math.round(wb1.width)}×${Math.round(wb1.height)})`);
+        await page.screenshot({ path: `${out}/59-voyage-window.png` });
+        // ✕ on port 1 (between passages 1 and 2): they join
+        await win.locator('[data-g="voyage-del-port"]').first().click();
+        await win.locator('[data-g="voyage-ask"] button', { hasText: 'Yes' }).click();
+        await page.waitForTimeout(400);
+        ok((await win.locator('[data-g="voyage-passage"]').count()) === 2 && (await win.locator('[data-g="voyage-del-port"]').count()) === 1, '✕ on a port: the passages before and after it join (3 → 2 passages)');
+        // ✕ on the last passage
+        await win.locator('[data-g="voyage-del-passage"]').last().click();
+        await win.locator('[data-g="voyage-ask"] button', { hasText: 'Yes' }).click();
+        await page.waitForTimeout(400);
+        ok((await win.locator('[data-g="voyage-passage"]').count()) === 1, '✕ on a passage takes it out (2 → 1)');
+        await win.locator('button', { hasText: 'Close' }).last().click();
+        await page.waitForTimeout(300);
+        ok((await page.locator('[data-g="voyage-window"]').count()) === 0 && (await page.locator('.vy [data-g="voyage-passage"]').count()) === 1, 'closing the window puts the table back in the panel');
         await page.locator('[data-g="voyage-close"]').click();
         await page.locator('[data-g="voyage-ask"] button', { hasText: 'Yes' }).click();
         await page.waitForTimeout(300);
-        ok((await psg.count()) === 0 && (await page.locator('[data-g="voyage-start"]').count()) === 1, 'Close the list: back to one route');
+        ok((await page.locator('[data-g="voyage-passage"]').count()) === 0 && (await page.locator('[data-g="voyage-start"]').count()) === 1, 'Close the list: back to one route');
     }
 
     // Updates: newer version found, one-click install through Windy, or the manual steps

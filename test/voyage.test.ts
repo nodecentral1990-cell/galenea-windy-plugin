@@ -63,3 +63,16 @@ test('next passage starts at the last port at its ETD; times follow the ports; t
     assert.equal(moved.passages[2].etd, (v.passages[2].etd as number) + 3 * H);
     assert.equal(moved.passages[1].etd, v.passages[1].etd, 'the late passage itself keeps its ETD');
 });
+
+test('taking a port out joins the passages on both sides; the port stays as a waypoint', async () => {
+    const { mergeAtPort } = await import('../src/lib/voyage');
+    const r = route();
+    const v = splitAtStops(r, computePlan(r, emptyVessel()))!;
+    const m = mergeAtPort(v, 0);
+    assert.equal(m.passages.length, 2);
+    assert.equal(m.stays.length, 2);
+    assert.deepEqual(m.passages[0].waypoints.map(w => w.name), ['PTP', 'FdF', 'JMKIN']);
+    assert.equal(m.passages[0].etd, v.passages[0].etd);
+    assert.equal(m.passages[0].name, 'PTP to JMKIN');
+    assert.equal(mergeAtPort(v, 2), v, 'the last port has nothing after it');
+});

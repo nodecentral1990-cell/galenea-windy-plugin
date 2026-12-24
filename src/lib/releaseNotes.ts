@@ -12,6 +12,14 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
     {
+        version: '0.49.2',
+        date: '2026-12-24',
+        notes: [
+            'Voyage list: Full-size table opens the whole table in its own window; move it, and resize it from any edge or corner.',
+            'Voyage list: ✕ takes out a passage, or a port between two passages (they join into one; the port stays as a waypoint).',
+        ],
+    },
+    {
         version: '0.49.1',
         date: '2026-12-22',
         notes: [

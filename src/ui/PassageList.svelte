@@ -27,9 +27,14 @@
                 {#each $simpleView ? EXPORT_FORMATS.filter(f => SIMPLE_FORMATS.includes(f.id)) : EXPORT_FORMATS as f}<option value={f.id}>{f.label}</option>{/each}
             </select>
             <button class="pp-btn" data-g="voyage-save" on:click={saveAll}><Icon name="save" size={14} /> Save all passages</button>
+            <button class="pp-btn" data-g="voyage-full" on:click={() => (full = !full)} title="The whole table in its own window: move it, resize it from any edge or corner"><Icon name="expand" size={14} /> {full ? 'Back into the panel' : 'Full-size table'}</button>
             <button class="pp-btn pp-btn--ghost small" data-g="voyage-close" on:click={closeList} title="Back to one route: the passage on screen stays">Close the list</button>
         </div>
-        <p class="pp-note">Press a passage to work on it below. <b>Bold</b> = on screen now. Times UTC.</p>
+        <p class="pp-note">Press a passage to work on it below. <b>Bold</b> = on screen now. ✕ takes out a passage or a port. Times UTC.</p>
+        {#if full}<p class="pp-note" data-g="voyage-in-window">The table is open in its own window (Close or Esc puts it back here).</p>{/if}
+        <!-- owner, 2026-12-24 ("make an option to see the full size table with drag handles every where"): the same table is
+             moved into the floating window and back (one copy, so the plugin stays small) -->
+        <div class="vy-move" use:moveTo={full ? fullHost : null}>
         {#if ask}<div class="g-status g-status--warn" data-g="voyage-ask">{ask.text} <button class="pp-btn small" on:click={() => (ask?.yes(), (ask = null))}>Yes</button> <button class="pp-btn pp-btn--ghost small" on:click={() => (ask = null)}>No</button></div>{/if}
         {#if msg}<div class="g-status" class:g-status--err={msgErr} class:g-status--ok={!msgErr}>{msg}</div>{/if}
         <div class="vy-wrap pp-scroll" bind:clientWidth={wrapW}>
@@ -43,7 +48,7 @@
                         {@const st = $voyage.stays[j]}
                         <tr class="psg" class:on={j === $voyage.active} data-g="voyage-passage" on:click={() => j !== $voyage?.active && openPassage(j)} title={j === $voyage.active ? 'On screen now' : 'Press to work on this passage'}>
                             {#each cells(j, p, s) as c, k}<td class={c.c ?? ""} class:l={k === 1} class:nm={k === 1}>{c.t}</td>{/each}
-                            <td>{#if $voyage.passages.length > 1}<button class="pp-btn pp-btn--ghost small" title="Leave this passage (and its port) out" on:click|stopPropagation={() => remove(j)}>✕</button>{/if}</td>
+                            <td><button class="pp-btn pp-btn--ghost small vy-x" data-g="voyage-del-passage" title="Take this passage (and its port) out" on:click|stopPropagation={() => remove(j)}>✕</button></td>
                         </tr>
                         <tr class="port" data-g="voyage-port">
                             <td>⚓</td>
@@ -60,6 +65,7 @@
                                 {/if}
                                 <button class="pp-btn pp-btn--ghost small" data-g="voyage-port-wx" on:click={() => portWx(j)}><Icon name="anchor" size={13} /> {stays[j] ? 'Weather again' : 'Weather in port'}</button>
                             </td>
+                            <td>{#if j < $voyage.passages.length - 1}<button class="pp-btn pp-btn--ghost small vy-x" data-g="voyage-del-port" title="Take this port out: the passages before and after it join into one" on:click={() => removePortAsk(j)}>✕</button>{/if}</td>
                         </tr>
                         {#if stays[j]}
                             {@const w = stays[j]}
@@ -82,6 +88,13 @@
             </table>
         </div>
         <p class="pp-note">Over limits h = hours with wind or waves over your limits / hours with an IMO warning. Weather = forecast points downloaded for that passage; C = hours beyond the forecast (usual weather of the month, not a forecast). Whole voyage time includes the port stays.</p>
+        </div>
+        {#if full}
+            <Overlay key="voyagetable" onClose={() => (full = false)}>
+                <svelte:fragment slot="head"><b>Voyage: passages and ports</b></svelte:fragment>
+                <div class="vy vy-full" data-g="voyage-window" bind:this={fullHost} />
+            </Overlay>
+        {/if}
     {/if}
 </div>
 
@@ -103,7 +116,8 @@
     import { stayName, stayPos } from '../lib/voyage';
     import { logEvent } from '../lib/activityLog';
     import { route, simpleView, thresholds, vessel, voyage, wxSeries, wxSweepValid } from '../state';
-    import { addPassage, endVoyageList, openPassage, removePassage, setStay, shiftVoyage, splitRoute, startVoyage } from '../voyageActions';
+    import { addPassage, endVoyageList, openPassage, removePassage, removePort, setStay, shiftVoyage, splitRoute, startVoyage } from '../voyageActions';
+    import Overlay from './Overlay.svelte';
     import { fetchVoyageWeather, isCovered, weatherBusy } from '../windy/weatherJobs';
     import { loadPlace, setPoint, stayWeather, type StayWeather } from '../windy/placeJob';
     import { goScreen } from './nav';
@@ -189,7 +203,31 @@
     let ask: { text: string; yes: () => void } | null = null;
     function remove(j: number) {
         const v = get(voyage);
-        if (v) ask = { text: `Leave passage ${j + 1} "${v.passages[j].name}" and its port out of the voyage?`, yes: () => removePassage(j) };
+        if (!v) return;
+        if (v.passages.length < 2) return closeList();
+        ask = { text: `Take passage ${j + 1} "${v.passages[j].name}" and its port out of the voyage?`, yes: () => removePassage(j) };
+    }
+    function removePortAsk(j: number) {
+        const v = get(voyage);
+        if (v) ask = { text: `Take port ${stayName(v, j)} out? Passages ${j + 1} and ${j + 2} join into one; the port stays as a waypoint.`, yes: () => removePort(j) };
+    }
+    /** Full-size table: the table is moved into the floating window and back (owner, 2026-12-24) */
+    let full = false;
+    let fullHost: HTMLElement | null = null;
+    $: if (!$voyage) full = false;
+    function moveTo(node: HTMLElement, host: HTMLElement | null) {
+        const anchor = document.createComment('voyage table');
+        node.parentNode?.insertBefore(anchor, node);
+        const go = (h: HTMLElement | null) => {
+            try {
+                if (h) h.appendChild(node);
+                else if (anchor.parentNode && node.previousSibling !== anchor) anchor.parentNode.insertBefore(node, anchor.nextSibling);
+            } catch {
+                /* stays where it is */
+            }
+        };
+        go(host);
+        return { update: go, destroy: () => anchor.remove() };
     }
     function closeList() {
         ask = { text: 'Close the voyage list? The passage on screen stays as your route; the others are not kept (save them first if needed).', yes: endVoyageList };
@@ -275,5 +313,15 @@
     .vy tfoot td { border-top: 2px solid var(--g-border); font-weight: 600; }
     .vy tr.stay td { white-space: normal; }
     .vy .stayb { position: sticky; left: 0; }
+    .vy-full {
+        height: 100%;
+        overflow: auto;
+    }
+    .vy-full :global(.vy-wrap) {
+        margin: 0;
+    }
+    .vy .vy-x {
+        min-width: 38px;
+    }
     .vy .stayw { overflow-x: auto; max-height: 260px; overflow-y: auto; }
 </style>
